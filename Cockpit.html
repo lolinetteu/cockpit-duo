@@ -75,7 +75,7 @@ function verticalSpeed(rate){
  const v=Math.round(rate)
  label((v>0?'+':'')+v,565,y,17,black)
 }
-function draw(i,d,robin){
+function draw(i,d){
  let [name,ias,pitch,bank,alt,hdg,vs,rpm,qnh]=d
  g=gauges[i];g.setTransform(2,0,0,2,300,300);g.clearRect(-150,-150,300,300)
  let rim=g.createLinearGradient(0,-145,0,145);rim.addColorStop(0,'#818991');rim.addColorStop(.4,'#32383d');rim.addColorStop(1,'#080a0c')
@@ -98,13 +98,13 @@ function draw(i,d,robin){
  label('hPa',50,10,12)
  needle(alt*.036,61,7);needle(alt*.36)
  }else{
- let speed=i===0,vertical=i===5,max=speed?(robin?300:180):vertical?20:30
- let value=speed?ias*(robin?1.852:1):vertical?vs/100:rpm/100
+ let speed=i===0,vertical=i===5,max=speed?180:vertical?20:30
+ let value=speed?ias:vertical?vs/100:rpm/100
  let angle=x=>vertical?-90+x*8:-150+300*x/max
  if(i===3)rpmBands(122,9)
- scale(vertical?-20:0,max,speed?(robin?10:5):1,speed?(robin?50:20):5,angle)
+ scale(vertical?-20:0,max,speed?5:1,speed?20:5,angle)
  label(speed?'VITESSE':vertical?'VARIO':'MOTEUR',0,-45)
- label(speed?(robin?'km/h':'kt'):vertical?'ft/min × 100':'tr/min × 100',0,40)
+ label(speed?'KT':vertical?'ft/min × 100':'tr/min × 100',0,40)
  label(Math.round(speed?value:vertical?vs:rpm),0,62,18,gold)
  needle(angle(Math.max(vertical?-20:0,Math.min(max,value))))
  }
@@ -278,7 +278,7 @@ function robinAttitude(d){
  box(-39,-130,78,18,dark);label('TRK '+(trk===null?'---':bearing(trk))+'°',0,-121,15,magenta)
  label('▼',0,-107,12);g.restore()
  // Moving IAS and altitude tapes
- for(const [left,v,step] of [[true,ias*1.852,10],[false,alt,100]]){
+ for(const [left,v,step] of [[true,ias,10],[false,alt,100]]){
   const x=left?-178:82,w=left?72:96
   g.save();clip(x,-130,w,238);box(x,-130,w,238,'#0a1c39a6')
   for(let j=Math.floor(v/step*5)-17;j<=Math.floor(v/step*5)+17;j++){
@@ -293,13 +293,13 @@ function robinAttitude(d){
   else polygon([[82,0],[96,-16],[178,-16],[178,16],[96,16]],dark)
   label(Math.round(v),left?-148:135,0,left?24:22)
  }
- box(-178,108,72,22,dark);label('GS',-166,119,12);label(Math.round(gs*1.852),-134,119,18,magenta)
+ box(-178,108,72,22,dark);label('GS',-166,119,12);label(Math.round(gs),-134,119,18,magenta)
  box(82,108,96,22,dark);g.strokeStyle=cyan;g.lineWidth=1;g.strokeRect(83,109,94,20)
  label(Math.round(qnh),116,119,17,cyan);label('hPa',156,119,12,cyan)
  g.restore()
 }
 function robinPanel(d){
- gauges.forEach((_,i)=>draw(i,d,true))
+ gauges.forEach((_,i)=>draw(i,d))
  const [,ias,pitch,bank,alt,hdg,vs,rpm,qnh,lat,lon,gs,fuel,,trim,rate,ball,com,nav,oil,pressure,volts,flaps,fuelPsi,flapIndex,capacity]=d
  g=face.getContext('2d')
  g.setTransform(2,0,0,2,0,0)
@@ -358,7 +358,7 @@ function robinPanel(d){
     robinAttitude(d)
    }else{box(-90,-65,180,130,'#11191e');g.drawImage(gauges[4].canvas,-73,-73,146,146)}
   })
-  label('GARMIN',488,y-79,11);knob(563,y+72,10);label(i===1?'KM/H     FT':'HDG',444,y+72,11)
+  label('GARMIN',488,y-79,11);knob(563,y+72,10);label(i===1?'KT     FT':'HDG',444,y+72,11)
  }
  local(296,416,()=>{
   disk(87,ink);disk(82,'#565553');disk(78,black)
