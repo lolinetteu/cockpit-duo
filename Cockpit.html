@@ -1,0 +1,143 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cockpit Duo</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:3vh 3vw;background:#101418;color:#faf7ec;font:15px system-ui;max-width:min(1150px,142vh)}header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}select,button{background:#242c32;color:inherit;border:1px solid #47515a;border-radius:7px;padding:10px;font:inherit}b{letter-spacing:3px}i{color:#ffb75e}h1{font-size:clamp(22px,4vw,36px);margin:20px 0 3px}p,footer{color:#b4c1ca;font-size:14px}p{margin:0 0 16px}main{display:grid;grid-template-columns:repeat(3,1fr);background:linear-gradient(140deg,#525a60,#252a2e);padding:1.5%;border-radius:16px;box-shadow:inset 0 1px #88939c,0 12px 30px #0005}canvas{width:100%}footer{margin-top:16px}strong{color:#ffbe72}main.off{opacity:.23}@media(max-width:600px){main{grid-template-columns:repeat(2,1fr)}}
+section{display:grid;grid-template-columns:1fr 1fr;gap:12px}section canvas{border:10px solid #30353a;border-radius:12px;box-shadow:0 6px 18px #0006}body:has(section:not([hidden])){max-width:180vh} [hidden]{display:none!important}@media(max-width:850px){section{grid-template-columns:1fr}}
+html:fullscreen {background:#080b0f}
+html:fullscreen body {margin:auto;padding:0;max-width:none;display:flex;flex-direction:column;justify-content:center;align-items:center;height:100dvh}
+html:fullscreen header,html:fullscreen h1,html:fullscreen footer {display:none}
+html:fullscreen p {margin:0;line-height:32px;max-width:96vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:fullscreen section {grid-template-columns:repeat(2,minmax(0,1fr));width:min(99vw,calc(245dvh - 90px))}
+html:fullscreen main {grid-template-columns:repeat(3,minmax(0,1fr));padding:0;width:min(99vw,calc(147dvh - 50px))}
+canvas {min-width:0;display:block}
+</style>
+<header><b><i>✈</i> COCKPIT DUO</b><nav><select id="source" aria-label="Source"><option>SimConnect</option><option>Démo C172</option><option>Démo DR400</option></select><select id="profile" aria-label="Profil"><option>Profil auto</option><option>Cessna 172</option><option>Robin DR400</option></select><button onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()">Plein écran</button></nav></header>
+<h1 id="model"></h1><p id="statusLine"></p><main id="panel"></main><footer><span id="info"></span><span>Simulation uniquement · MSFS 2024</span></footer>
+<script>
+const el=id=>document.getElementById(id),src=el('source'),sel=el('profile'),panel=el('panel')
+const gauges=Array.from({length:6},()=>{let a=document.createElement('canvas');a.width=a.height=600;panel.append(a);return a.getContext('2d')})
+const white='#f4f3e8',gold='#ffb155',black='#101419',rad=Math.PI/180
+let g
+function disk(r,c){g.fillStyle=c;g.beginPath();g.arc(0,0,r,0,7);g.fill()}
+function line(x,y,u,v,w=2,c=white){g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.strokeStyle=c;g.lineWidth=w;g.stroke()}
+function label(s,x,y,size=12,c=white){g.fillStyle=c;g.font='600 '+size+'px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(s,x,y)}
+function turn(a,f){g.save();g.rotate(a*rad);f();g.restore()}
+function needle(a,r=106,w=4,c=white){turn(a,()=>{line(0,17,0,-r,w,c);line(0,-r,0,-r-6,2,c)});disk(9,'#59616a');disk(6,black)}
+function scale(min,max,step,major,angle,fmt=x=>x){
+ for(let x=min;x<=max;x+=step){let a=angle(x),m=x%major===0
+ turn(a,()=>line(0,-124,0,m?-110:-117,m?3:1.5))
+ if(m)label(fmt(x),95*Math.sin(a*rad),-95*Math.cos(a*rad),15)}
+}
+function draw(i,d,robin){
+ let [name,ias,pitch,bank,alt,hdg,vs,rpm,qnh]=d
+ g=gauges[i];g.setTransform(2,0,0,2,300,300);g.clearRect(-150,-150,300,300)
+ let rim=g.createLinearGradient(0,-145,0,145);rim.addColorStop(0,'#818991');rim.addColorStop(.4,'#32383d');rim.addColorStop(1,'#080a0c')
+ disk(145,'#080a0b');disk(142,rim);disk(133,'#030507');disk(128,black)
+ g.save();g.clip()
+ if(i===1){
+ turn(bank,()=>{g.translate(0,-pitch*3);g.fillStyle='#387ca6';g.fillRect(-500,-600,1000,600);g.fillStyle='#87553c';g.fillRect(-500,0,1000,600);line(-160,0,160,0,3)
+ for(let j=-30;j<=30;j+=5)if(j){let w=j%10?14:32;line(-w,j*3,w,j*3);if(w===32)label(Math.abs(j),45,j*3)}})
+ for(let a of [-60,-45,-30,-20,-10,0,10,20,30,45,60])turn(a,()=>line(0,-124,0,a%30?-115:-106,3))
+ turn(bank,()=>label('▲',0,-97,17,gold))
+ for(let s of [-1,1]){line(s*80,0,s*24,0,6,gold);line(s*24,0,s*24,12,5,gold)}disk(5,gold)
+ }else if(i===4){
+ turn(-hdg,()=>{scale(0,355,5,30,x=>x,x=>({0:'N',90:'E',180:'S',270:'W'})[x]||x/10)})
+ label('▼',0,-117,18,gold);line(0,-46,0,48,6);line(-49,-9,49,-9,6);line(-18,37,18,37,5)
+ label(String(Math.round((hdg+360)%360)%360).padStart(3,'0')+'°',0,65,17,gold)
+ }else if(i===2){
+ scale(0,98,2,10,x=>x*3.6,x=>x/10);label('ALT • ft',0,-48);label(Math.round(alt).toLocaleString('fr-FR'),0,48,18,gold)
+ needle(alt*.036,61,7);needle(alt*.36)
+ }else{
+ let speed=i===0,vertical=i===5,max=speed?(robin?300:180):vertical?20:30
+ let value=speed?ias*(robin?1.852:1):vertical?vs/100:rpm/100
+ let angle=x=>vertical?-90+x*8:-150+300*x/max
+ scale(vertical?-20:0,max,speed?(robin?10:5):1,speed?(robin?50:20):5,angle)
+ label(speed?'VITESSE':vertical?'VARIO':'MOTEUR',0,-45)
+ label(speed?(robin?'km/h':'kt'):vertical?'ft/min × 100':'tr/min × 100',0,40)
+ label(Math.round(speed?value:vertical?vs:rpm),0,62,18,gold)
+ needle(angle(Math.max(vertical?-20:0,Math.min(max,value))))
+ }
+ g.restore()
+}
+const glass=document.createElement('section')
+panel.after(glass)
+const screens=['PFD','MFD'].map(id=>{
+ let c=document.createElement('canvas');c.width=1200;c.height=960;c.id=id;glass.append(c);return c.getContext('2d')
+})
+const cyan='#66eaff',green='#62ff99',yellow='#ffee47'
+function box(x,y,w,h,c=black){g.fillStyle=c;g.fillRect(x,y,w,h)}
+function screen(i,title){
+ g=screens[i];g.setTransform(2,0,0,2,0,0);box(0,0,600,480,'#070d15')
+ label(title,300,17,17,cyan)
+}
+let track=[],previous=''
+function digital([name,ias,pitch,bank,alt,hdg,vs,rpm,qnh,lat,lon,gs,fuel,trueHeading]){
+ screen(0,'PFD    /    INSTRUMENTS DE VOL')
+ g.save();g.beginPath();g.rect(0,34,600,412);g.clip();g.translate(300,191)
+ turn(bank,()=>{
+ g.translate(0,-pitch*6);box(-1100,-1100,2200,1100,'#1366b6');box(-1100,0,2200,1100,'#986039')
+ line(-600,0,600,0,3)
+ for(let j=-80;j<=80;j+=5)if(j){let w=j%10?24:56;line(-w,j*6,w,j*6);if(w===56)label(Math.abs(j),73,j*6,16)}
+ })
+ for(let a of [-60,-45,-30,-20,-10,0,10,20,30,45,60])turn(a,()=>line(0,-144,0,a%30?-134:-124,3))
+ turn(bank,()=>label('▲',0,-113,20,yellow))
+ for(let s of [-1,1]){line(s*140,0,s*42,0,9,black);line(s*140,0,s*42,0,5,yellow);line(s*42,0,s*42,16,5,yellow)}
+ disk(5,yellow);g.restore()
+ for(let [x,v,step,title] of [[60,ias,10,'IAS   KT'],[540,alt,100,'ALT   FT']]){
+ box(x-51,52,102,278,'#0a1a30bb')
+ for(let n=Math.floor(v/step)-3;n<=Math.floor(v/step)+3;n++){
+ let y=191+(v/step-n)*44
+ if(y>69&&y<319&&(n>=0||x>300)){label(n*step,x,y,19);let a=x<300?1:-1;line(x+a*38,y,x+a*50,y)}}
+ box(x-55,170,110,42,'#000');label(Math.round(v),x,192,28)
+ box(x-51,41,102,28);label(title,x,55,16,cyan)
+ }
+ g.save();g.translate(300,365);disk(100,'#091625ee')
+ turn(-hdg,()=>{for(let a=0;a<360;a+=5)turn(a,()=>{line(0,-97,0,a%30?-91:-85);if(!(a%30))label(({0:'N',90:'E',180:'S',270:'W'})[a]||a/10,0,-73,16)})})
+ line(0,-42,0,38,6);line(-36,-9,36,-9,5);line(-13,31,13,31,5);g.restore()
+ box(256,246,88,34);label(String(Math.round(hdg+360)%360).padStart(3,'0')+'°',300,264,24,yellow)
+ box(0,446,600,34);label('QNH  '+Math.round(qnh)+' hPa',95,463,17,cyan);label('V/S  '+Math.round(vs)+' ft/min',490,463,17,cyan)
+ screen(1,'MFD    /    MOTEUR ET TRAJECTOIRE')
+ box(150,34,450,412,'#102b36')
+ for(let i=0;i<450;i+=45){line(150+i,34,150+i,445,1,'#214450');line(150,34+i,600,34+i,1,'#214450')}
+ g.save();g.translate(375,240)
+ for(let r of [90,180]){g.beginPath();g.arc(0,0,r,0,7);g.strokeStyle='#688e9a';g.lineWidth=1;g.stroke()}
+ label('N',0,-191,17);label('2 NM',151,-88,15)
+ let now=performance.now()
+ if(previous!==name){track=[];previous=name}
+ if(!track.length||now-track.at(-1)[2]>1000)track.push([lat,lon,now])
+ track=track.filter(p=>now-p[2]<300000)
+ g.save();g.beginPath();g.rect(-225,-206,450,412);g.clip();g.beginPath()
+ for(let [a,b] of track)g.lineTo((b-lon)*5400*Math.cos(lat*rad),(lat-a)*5400)
+ g.lineTo(0,0);g.strokeStyle='#ff69de';g.lineWidth=4;g.stroke();g.restore()
+ turn(trueHeading,()=>{line(0,-21,0,20,5);line(-20,-3,20,-3,4);line(-8,17,8,17,4)})
+ g.restore()
+ for(let [y,t,v] of [[90,'TR/MIN',rpm],[220,'ESSENCE · L',fuel],[350,'SOL · KT',gs]]){
+ label(t,75,y,16,cyan);label(Math.round(v),75,y+39,32,green);line(14,y+78,136,y+78,1,'#334455')}
+ label('TRACE GPS   •   5 MIN   /   NORD VRAI',375,463,16,cyan)
+}
+function identify(name){
+ let s=name.toUpperCase().replace(/[^A-Z0-9]/g,'')
+ return /DR400|ROB(IN)?100CADET/.test(s)?2:/C(ESSNA)?172|SKYHAWK/.test(s)?1:0
+}
+function show(d){
+ let p=sel.selectedIndex||identify(d?.[0]||''),active=!!(p&&d)
+ panel.className=active?'':'off'
+ el('model').textContent=!d?'En attente de FS2024':!p?'Avion inconnu · choisis un profil':p===1?'Cessna 172 · G1000':'Robin DR400'
+ el('statusLine').textContent=(document.fullscreenElement?el('model').textContent+'  ·  ':'')+(src.selectedIndex?'DÉMO':'SIMCONNECT')+'  /  '+(d?d[0]:'Lance Demarrer.cmd sur le PC du simulateur et charge un vol.')
+ el('info').textContent=active?'QNH '+Math.round(d[8])+' hPa   ·   '+(sel.selectedIndex?'Profil manuel':'Détection automatique'):'Données indisponibles'
+ glass.hidden=!(active&&p===1)
+ panel.hidden=!glass.hidden
+ if(!glass.hidden)return digital(d)
+ track=[]
+ gauges.forEach((g,i)=>active?draw(i,d,p===2):(g.setTransform(1,0,0,1,0,0),g.clearRect(0,0,600,600)))
+}
+if(location.protocol==='file:')src.selectedIndex=1
+let generation=0
+src.onchange=()=>{generation++;sel.selectedIndex=0;show(null)}
+async function loop(){
+ let s=src.selectedIndex,k=generation,t=performance.now()/1000
+ if(s)show([s===1?'Cessna 172 Skyhawk G1000':'Robin DR400-100 Cadet',100+8*Math.sin(t/5),-3*Math.cos(t/6),s===1?15:-20*Math.sin(t/5),2500+80*Math.sin(t/6),s===1?(360-t*180/Math.PI/20%360):180-25*Math.cos(t/5),800*Math.cos(t/6),2350+80*Math.sin(t/5),1013,48.7+0.009*Math.sin(t/20),2.1+0.014*Math.cos(t/20),102,112,-t*180/Math.PI/20])
+ else try{let d=await (await fetch('/data',{signal:AbortSignal.timeout(1500)})).json();if(k===generation)show(d)}catch{if(k===generation)show(null)}
+ setTimeout(loop,60)
+}
+loop()
+</script></html>
