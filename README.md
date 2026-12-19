@@ -15,11 +15,11 @@ Le serveur écoute uniquement sur 127.0.0.1. Si la page ne s’ouvre pas, copier
 ## Profils
 
 - **Cessna 172** — deux écrans simplifiés inspirés du G1000. Le PFD indique le cap magnétique. Le MFD affiche le régime, le carburant total, la vitesse sol et cinq minutes de trace GPS, nord vrai en haut. Sans cartographie ni plan de vol.
-- **Robin DR400-100 Cadet** — planche claire inspirée du F-GYKI, vitesse en km/h, trim vertical à droite. Les voyants suivent les données simulées. Les interrupteurs sont décoratifs. Les instruments supplémentaires affichent un tiret si leur donnée est indisponible.
+- **Robin DR400-100 Cadet** — planche claire inspirée du F-GYKI, vitesse en km/h, trim vertical à droite. Les voyants suivent les données simulées. Les huit bascules sont cliquables. Les instruments supplémentaires affichent un tiret si leur donnée est indisponible.
 
 Le champ TITLE de SimConnect commande la sélection. Les C172 et Skyhawk utilisent tous la présentation numérique et les DR400 la présentation analogique. Pour une livrée inconnue, sélectionner le profil manuellement. Revenir à Profil auto pour réactiver la détection.
 
-Lecture seule. Les essais utilisent des données simulées. La connexion à FS2024 reste à valider sous Windows.
+Les essais utilisent des données simulées. La connexion à FS2024 reste à valider sous Windows.
 
 ## Repères du DR400
 
@@ -41,7 +41,17 @@ Les rubans indiquent la vitesse air en km/h et l’altitude en pieds. GS affiche
 
 - HUILE s’allume sous 25 psi ou au-dessus de 118 °C. ESS indique un niveau inférieur à 10 % de la capacité totale. Ces seuils sont indicatifs.
 - ALT signale un alternateur inactif. Si cet état manque, le voyant utilise une tension inférieure à 11,5 V.
-- POMPE indique le fonctionnement de la pompe à carburant moteur 1, avec repli sur sa commande. VOLETS indique la sortie physique du volet gauche, avec repli sur la commande.
+- POMPE indique une pompe active ou commandée. VOLETS s’allume dès que le cran ou le pourcentage de commande indique une sortie, ou si le volet gauche reste déployé. Ce voyant ne confirme donc pas la position physique à lui seul.
 - PITOT et PHARE suivent le réchauffage Pitot et le phare d’atterrissage.
 
 Ces voyants sont une interprétation des variables standard SimConnect. Une information absente sans valeur de repli laisse le voyant éteint.
+
+### Commandes du Robin
+
+Cliquer sur une bascule pour inverser son état. En démo, les changements restent locaux. En mode SimConnect, les clics commandent l’avion chargé dans FS2024, même si le profil Robin a été sélectionné manuellement.
+
+- ANTI-COL commande le feu de balise, NAV les feux de position, PHARE le phare d’atterrissage et TAXI le feu de roulage.
+- BAT et ALT commandent la batterie principale et l’alternateur 1. POMPE commande la pompe électrique du moteur 1.
+- RADIO actionne le général avionique, qui peut alimenter plusieurs appareils selon l’avion.
+
+Le trait vert marque une commande sur 1. Le trait orange indique une attente de confirmation. Un point d’interrogation signifie que la position est indisponible et le clic est désactivé. Les autres boutons sont décoratifs.
