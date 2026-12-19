@@ -15,7 +15,7 @@ Le serveur écoute uniquement sur 127.0.0.1. Si la page ne s’ouvre pas, copier
 ## Profils
 
 - **Cessna 172** — deux écrans simplifiés inspirés du G1000. Le PFD indique le cap magnétique. Le MFD affiche le régime, le carburant total, la vitesse sol et cinq minutes de trace GPS, nord vrai en haut. Sans cartographie ni plan de vol.
-- **Robin DR400-100 Cadet** — six cadrans analogiques, vitesse en km/h.
+- **Robin DR400-100 Cadet** — planche claire inspirée du F-GYKI, vitesse en km/h, trim vertical à droite. Les voyants supérieurs et les interrupteurs sont décoratifs. Les instruments supplémentaires affichent un tiret si leur donnée est indisponible.
 
 Le champ TITLE de SimConnect commande la sélection. Les C172 et Skyhawk utilisent tous la présentation numérique et les DR400 la présentation analogique. Pour une livrée inconnue, sélectionner le profil manuellement. Revenir à Profil auto pour réactiver la détection.
 
