@@ -15,7 +15,7 @@ Le serveur écoute uniquement sur 127.0.0.1. Si la page ne s’ouvre pas, copier
 ## Profils
 
 - **Cessna 172** — deux écrans simplifiés inspirés du G1000. Le PFD indique le cap magnétique. Le MFD affiche le régime, le carburant total, la vitesse sol et cinq minutes de trace GPS, nord vrai en haut. Sans cartographie ni plan de vol.
-- **Robin DR400-100 Cadet** — planche claire inspirée du F-GYKI, vitesse en km/h, trim vertical à droite. Les voyants suivent les données simulées. Les huit bascules sont cliquables. Les instruments supplémentaires affichent un tiret si leur donnée est indisponible.
+- **Robin DR400-100 Cadet** — planche claire inspirée du F-GYKI, vitesse en KT, trim vertical à droite. Les voyants suivent les données simulées. Les huit bascules sont cliquables. Les instruments supplémentaires affichent un tiret si leur donnée est indisponible.
 
 Le champ TITLE de SimConnect commande la sélection. Les C172 et Skyhawk utilisent tous la présentation numérique et les DR400 la présentation analogique. Pour une livrée inconnue, sélectionner le profil manuellement. Revenir à Profil auto pour réactiver la détection.
 
@@ -37,7 +37,7 @@ La quantité reste affichée en litres. Si la capacité manque, l’échelle uti
 
 ### Horizon Garmin et voyants du Robin
 
-Les rubans indiquent la vitesse air en km/h et l’altitude en pieds. GS affiche la vitesse sol en km/h et le QNH est en hPa. TRK reprend la route magnétique GPS et affiche des tirets sous 1 kt ou en l’absence de donnée.
+Les rubans indiquent la vitesse air en KT et l’altitude en pieds. GS affiche la vitesse sol en KT et le QNH est en hPa. TRK reprend la route magnétique GPS et affiche des tirets sous 1 kt ou en l’absence de donnée.
 
 - HUILE s’allume sous 25 psi ou au-dessus de 118 °C. ESS indique un niveau inférieur à 10 % de la capacité totale. Ces seuils sont indicatifs.
 - ALT signale un alternateur inactif. Si cet état manque, le voyant utilise une tension inférieure à 11,5 V.
