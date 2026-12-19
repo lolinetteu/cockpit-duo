@@ -27,6 +27,51 @@ function scale(min,max,step,major,angle,fmt=x=>x){
  turn(a,()=>line(0,-124,0,m?-110:-117,m?3:1.5))
  if(m)label(fmt(x),95*Math.sin(a*rad),-95*Math.cos(a*rad),15)}
 }
+function rpmBands(radius,width){
+ for(const [lo,hi,color] of [[0,3000,'#556676'],[2000,2500,'#35e57a'],[2600,3000,'#ff4242']]){
+  g.beginPath()
+  g.arc(0,0,radius,(lo/10-240)*rad,(hi/10-240)*rad)
+  g.strokeStyle=color
+  g.lineWidth=width
+  g.stroke()
+ }
+}
+function tachometer(rpm){
+ g.save()
+ g.translate(75,116)
+ rpmBands(66,8)
+ for(let n=0;n<=30;n++){
+  turn(n*10-150,()=>line(0,-62,0,n%5?-58:-54,n%5?1:2))
+  if(n%5===0){
+   const a=(n*10-150)*rad
+   label(n,44*Math.sin(a),-44*Math.cos(a),13)
+  }
+ }
+ label('×100',0,22,12,cyan)
+ needle(Math.min(3000,Math.max(0,rpm))/10-150,55,3)
+ g.restore()
+ label('TR/MIN',75,222,14,cyan)
+ label(Math.round(rpm),75,198,26,rpm>2600?'#ff5252':white)
+}
+function vsiY(rate){
+ return 191-Math.max(-2000,Math.min(2000,rate))*0.054
+}
+function verticalSpeed(rate){
+ box(520,41,77,289,'#08172aea')
+ label('FT/MIN',559,55,14,cyan)
+ for(let n=-2000;n<=2000;n+=250){
+  const y=vsiY(n)
+  line(522,y,n%500?529:536,y,1.5)
+  if(n%500===0&&Math.abs(y-vsiY(rate))>19)label((n>0?'+':'')+n,565,y,14)
+ }
+ const y=vsiY(rate)
+ g.fillStyle=cyan
+ g.beginPath()
+ g.moveTo(519,y);g.lineTo(533,y-12);g.lineTo(598,y-12)
+ g.lineTo(598,y+12);g.lineTo(533,y+12);g.fill()
+ const v=Math.round(rate)
+ label((v>0?'+':'')+v,565,y,17,black)
+}
 function draw(i,d,robin){
  let [name,ias,pitch,bank,alt,hdg,vs,rpm,qnh]=d
  g=gauges[i];g.setTransform(2,0,0,2,300,300);g.clearRect(-150,-150,300,300)
@@ -50,6 +95,7 @@ function draw(i,d,robin){
  let speed=i===0,vertical=i===5,max=speed?(robin?300:180):vertical?20:30
  let value=speed?ias*(robin?1.852:1):vertical?vs/100:rpm/100
  let angle=x=>vertical?-90+x*8:-150+300*x/max
+ if(i===3)rpmBands(122,9)
  scale(vertical?-20:0,max,speed?(robin?10:5):1,speed?(robin?50:20):5,angle)
  label(speed?'VITESSE':vertical?'VARIO':'MOTEUR',0,-45)
  label(speed?(robin?'km/h':'kt'):vertical?'ft/min × 100':'tr/min × 100',0,40)
@@ -72,7 +118,7 @@ function screen(i,title){
 let track=[],previous=''
 function digital([name,ias,pitch,bank,alt,hdg,vs,rpm,qnh,lat,lon,gs,fuel,trueHeading]){
  screen(0,'PFD    /    INSTRUMENTS DE VOL')
- g.save();g.beginPath();g.rect(0,34,600,412);g.clip();g.translate(300,191)
+ g.save();g.beginPath();g.rect(0,34,600,412);g.clip();g.translate(262,191)
  turn(bank,()=>{
  g.translate(0,-pitch*6);box(-1100,-1100,2200,1100,'#1366b6');box(-1100,0,2200,1100,'#986039')
  line(-600,0,600,0,3)
@@ -82,7 +128,7 @@ function digital([name,ias,pitch,bank,alt,hdg,vs,rpm,qnh,lat,lon,gs,fuel,trueHea
  turn(bank,()=>label('▲',0,-113,20,yellow))
  for(let s of [-1,1]){line(s*140,0,s*42,0,9,black);line(s*140,0,s*42,0,5,yellow);line(s*42,0,s*42,16,5,yellow)}
  disk(5,yellow);g.restore()
- for(let [x,v,step,title] of [[60,ias,10,'IAS   KT'],[540,alt,100,'ALT   FT']]){
+ for(let [x,v,step,title] of [[60,ias,10,'IAS   KT'],[462,alt,100,'ALT   FT']]){
  box(x-51,52,102,278,'#0a1a30bb')
  for(let n=Math.floor(v/step)-3;n<=Math.floor(v/step)+3;n++){
  let y=191+(v/step-n)*44
@@ -90,10 +136,11 @@ function digital([name,ias,pitch,bank,alt,hdg,vs,rpm,qnh,lat,lon,gs,fuel,trueHea
  box(x-55,170,110,42,'#000');label(Math.round(v),x,192,28)
  box(x-51,41,102,28);label(title,x,55,16,cyan)
  }
- g.save();g.translate(300,365);disk(100,'#091625ee')
+ verticalSpeed(vs)
+ g.save();g.translate(262,365);disk(100,'#091625ee')
  turn(-hdg,()=>{for(let a=0;a<360;a+=5)turn(a,()=>{line(0,-97,0,a%30?-91:-85);if(!(a%30))label(({0:'N',90:'E',180:'S',270:'W'})[a]||a/10,0,-73,16)})})
  line(0,-42,0,38,6);line(-36,-9,36,-9,5);line(-13,31,13,31,5);g.restore()
- box(256,246,88,34);label(String(Math.round(hdg+360)%360).padStart(3,'0')+'°',300,264,24,yellow)
+ box(218,246,88,34);label(String(Math.round(hdg+360)%360).padStart(3,'0')+'°',262,264,24,yellow)
  box(0,446,600,34);label('QNH  '+Math.round(qnh)+' hPa',95,463,17,cyan);label('V/S  '+Math.round(vs)+' ft/min',490,463,17,cyan)
  screen(1,'MFD    /    MOTEUR ET TRAJECTOIRE')
  box(150,34,450,412,'#102b36')
@@ -110,7 +157,8 @@ function digital([name,ias,pitch,bank,alt,hdg,vs,rpm,qnh,lat,lon,gs,fuel,trueHea
  g.lineTo(0,0);g.strokeStyle='#ff69de';g.lineWidth=4;g.stroke();g.restore()
  turn(trueHeading,()=>{line(0,-21,0,20,5);line(-20,-3,20,-3,4);line(-8,17,8,17,4)})
  g.restore()
- for(let [y,t,v] of [[90,'TR/MIN',rpm],[220,'ESSENCE · L',fuel],[350,'SOL · KT',gs]]){
+ tachometer(rpm)
+ for(let [y,t,v] of [[258,'ESSENCE · L',fuel],[355,'SOL · KT',gs]]){
  label(t,75,y,16,cyan);label(Math.round(v),75,y+39,32,green);line(14,y+78,136,y+78,1,'#334455')}
  label('TRACE GPS   •   5 MIN   /   NORD VRAI',375,463,16,cyan)
 }
