@@ -172,6 +172,83 @@ const face=document.createElement('canvas')
 face.width=2880;face.height=1520
 face.setAttribute('aria-label','Planche de bord Robin DR400')
 panel.replaceChildren(face)
+function robinLights(d){
+ const pressure=d[20], oil=d[19], voltage=d[21], capacity=d[25]>0?d[25]:110
+ const [,pump,generator,pitot,landing,extension,switchPump]=d.slice(26)
+ const on=value=>Number.isFinite(value)&&value!==0
+ const deployed=Number.isFinite(extension)?extension>.001:(d[23]>0||d[22]>0)
+ return [
+  (Number.isFinite(pressure)&&pressure<25)||oil>118,
+  Number.isFinite(generator)?!generator:Number.isFinite(voltage)&&voltage<11.5,
+  Number.isFinite(d[12])&&d[12]<capacity*.1,
+  on(pump??switchPump),deployed,on(pitot),on(landing)
+ ]
+}
+function robinAttitude(d){
+ const [,ias,pitch,bank,alt,,,,qnh,,,gs,,,,,ball]=d
+ const trk=gs>=1&&Number.isFinite(d[26])?(d[26]/rad%360+360)%360:null
+ const magenta='#ff69f5',dark='#04070c'
+ // Local coordinates match the 4:3 display inside the bezel.
+ g.save();g.scale(.5,.5)
+ function clip(x,y,w,h){g.beginPath();g.rect(x,y,w,h);g.clip()}
+ function polygon(points,color){
+  g.beginPath();for(const [x,y] of points)g.lineTo(x,y)
+  g.closePath();g.fillStyle=color;g.fill();g.strokeStyle=dark;g.lineWidth=2;g.stroke()
+ }
+ turn(bank,()=>{
+  g.translate(0,-pitch*4)
+  box(-750,-800,1500,800,'#3357ae');box(-750,0,1500,800,'#915625')
+  line(-500,0,500,0,2)
+  for(let n=-90;n<=90;n+=2.5)if(n&&Math.abs(n-pitch)<=15){
+   const w=n%10===0?28:n%5===0?19:10
+   line(-w,n*4,w,n*4,1.5)
+   if(w===28)for(let s of [-1,1])label(Math.abs(n),s*44,n*4,14)
+  }
+ })
+ g.save();clip(-106,-104,188,100)
+ g.beginPath();g.arc(0,0,92,-2.61,-.53);g.strokeStyle=white;g.lineWidth=1.5;g.stroke()
+ for(let n of [-60,-45,-30,-20,-10,0,10,20,30,45,60])
+  turn(n,()=>line(0,-92,0,n%30?-99:-104,2))
+ turn(bank,()=>label('▲',0,-85,17))
+ g.restore()
+ for(let s of [-1,1]){
+  polygon([[0,0],[s*54,27],[s*27,27]],'#eed53a')
+  line(0,0,41*s,27,2,dark)
+  line(62*s,0,81*s,0,10,dark);line(63*s,0,80*s,0,6,yellow)
+ }
+ for(let s of [-1,1])line(14*s,93,14*s,115,3)
+ if(Number.isFinite(ball)){g.save();g.translate(Math.max(-48,Math.min(48,ball*48)),104);disk(11,dark);disk(9,white);g.restore()}
+ // Magnetic ground track and moving heading scale
+ g.save();clip(-106,-130,188,26);box(-106,-130,188,26,'#112444ad')
+ const bearing=v=>String(Math.round(v+360)%360).padStart(3,'0')
+ if(trk!==null)for(let n=Math.floor(trk)-16;n<trk+16;n++){
+  let x=(n-trk)*6
+  line(x,-104,x,n%5?-107:-111,1.5)
+  if(n%10===0)label(bearing(n),x,-121,13)
+ }
+ box(-39,-130,78,18,dark);label('TRK '+(trk===null?'---':bearing(trk))+'°',0,-121,15,magenta)
+ label('▼',0,-107,12);g.restore()
+ // Moving IAS and altitude tapes
+ for(const [left,v,step] of [[true,ias*1.852,10],[false,alt,100]]){
+  const x=left?-178:82,w=left?72:96
+  g.save();clip(x,-130,w,238);box(x,-130,w,238,'#0a1c39a6')
+  for(let j=Math.floor(v/step*5)-17;j<=Math.floor(v/step*5)+17;j++){
+   if(left&&j<0)continue
+   const y=(v/step-j/5)*(left?44:65)
+   const edge=left?-106:82
+   line(edge,y,edge+(left?-1:1)*(j%5?6:11),y,1.6)
+   if(j%5===0)label(j*step/5,left?-146:128,y,18,'#e0e6f4')
+  }
+  g.restore()
+  if(left)polygon([[-178,-16],[-121,-16],[-106,0],[-121,16],[-178,16]],dark)
+  else polygon([[82,0],[96,-16],[178,-16],[178,16],[96,16]],dark)
+  label(Math.round(v),left?-148:135,0,left?24:22)
+ }
+ box(-178,108,72,22,dark);label('GS',-166,119,12);label(Math.round(gs*1.852),-134,119,18,magenta)
+ box(82,108,96,22,dark);g.strokeStyle=cyan;g.lineWidth=1;g.strokeRect(83,109,94,20)
+ label(Math.round(qnh),116,119,17,cyan);label('hPa',156,119,12,cyan)
+ g.restore()
+}
 function robinPanel(d){
  gauges.forEach((_,i)=>draw(i,d,true))
  const [,ias,pitch,bank,alt,hdg,vs,rpm,qnh,lat,lon,gs,fuel,,trim,rate,ball,com,nav,oil,pressure,volts,flaps,fuelPsi,flapIndex,capacity]=d
@@ -205,10 +282,15 @@ function robinPanel(d){
  rect(36,136,1368,383,63,fascia)
  rect(78,510,1284,222,21,fascia)
  rect(221,32,998,94,15,metal(32,94,'#17171a','#3e3a37'))
+ const lights=robinLights(d)
  ;['HUILE','ALT','ESS','POMPE','VOLETS','PITOT','PHARE'].forEach((s,i)=>{
-  let x=258+i*66
-  rect(x,48,62,32,4,['#823330','#843233','#8a3833','#985128','#25604d','#24614c','#93511d'][i])
-  label(s,x+31,64,11,cream)
+  const x=258+i*66,lit=lights[i]
+  const color=['#ff5949','#ff5949','#ff5949','#ffae37','#50ff99','#50ff99','#ffae37'][i]
+  g.save()
+  if(lit){g.shadowColor=color;g.shadowBlur=22}
+  rect(x,48,62,32,4,lit?color:color+'24')
+  g.restore()
+  label(s,x+31,64,12,lit?'#151316':'#bcb8b5')
  })
  label('R O B I N    •    D R  4 0 0',487,103,16)
  ;['TABLEAU','RADIO','CABINE'].forEach((s,i)=>{knob(778+77*i,69);label(s,778+77*i,105,11)})
@@ -227,21 +309,10 @@ function robinPanel(d){
   local(488,y-4,()=>{
    g.beginPath();g.rect(-89,-65,178,130);g.clip()
    if(i===1){
-    turn(bank,()=>{
-     g.translate(0,-pitch*3);box(-500,-600,1000,600,'#2273b0');box(-500,0,1000,600,'#96613b')
-     line(-200,0,200,0,3)
-     for(let j=-30;j<=30;j+=5)if(j){let w=j%10?14:28;line(-w,j*3,w,j*3);if(w===28)label(Math.abs(j),41,j*3)}
-    })
-    for(let s of [-1,1]){line(s*66,0,s*21,0,5,yellow);line(s*21,0,s*21,9,4,yellow)}
-    disk(4,yellow)
-    box(-89,-65,65,35,'#081527ee');box(19,-65,70,35,'#081527ee')
-    label('KM/H',-57,-57,10,cyan);label(fmt(ias*1.852),-57,-40,19)
-    label('FT',54,-57,10,cyan);label(fmt(alt),54,-40,19)
-    box(0,40,89,25,'#081527ee')
-    label('QNH',16,53,11,cyan);label(fmt(qnh),60,53,18)
+    robinAttitude(d)
    }else{box(-90,-65,180,130,'#11191e');g.drawImage(gauges[4].canvas,-73,-73,146,146)}
   })
-  label('GARMIN',488,y-79,11);knob(563,y+72,10);label(i===1?'ATT':'HDG',418,y+72,11)
+  label('GARMIN',488,y-79,11);knob(563,y+72,10);label(i===1?'KM/H     FT':'HDG',444,y+72,11)
  }
  local(296,416,()=>{
   disk(87,ink);disk(82,'#565553');disk(78,black)
@@ -353,7 +424,8 @@ let generation=0
 src.onchange=()=>{generation++;sel.selectedIndex=0;show(null)}
 async function loop(){
  let s=src.selectedIndex,k=generation,t=performance.now()/1000
- if(s)show([s===1?'Cessna 172 Skyhawk G1000':'Robin DR400-100 Cadet',100+8*Math.sin(t/5),-3*Math.cos(t/6),s===1?15:-20*Math.sin(t/5),2500+80*Math.sin(t/6),s===1?(360-t*180/Math.PI/20%360):180-25*Math.cos(t/5),800*Math.cos(t/6),2350+80*Math.sin(t/5),1013,48.7+0.009*Math.sin(t/20),2.1+0.014*Math.cos(t/20),102,s===1?112:82,-t*180/Math.PI/20,35*Math.sin(t/6),3*Math.sin(t/5),0.35*Math.sin(t/4),118.125,112.3,88,68,14.1,50*(Math.floor(t/5)%3),4.3,Math.floor(t/5)%3,110])
+ if(s)show([s===1?'Cessna 172 Skyhawk G1000':'Robin DR400-100 Cadet',100+8*Math.sin(t/5),-3*Math.cos(t/6),s===1?15:-20*Math.sin(t/5),2500+80*Math.sin(t/6),s===1?(360-t*180/Math.PI/20%360):180-25*Math.cos(t/5),800*Math.cos(t/6),2350+80*Math.sin(t/5),1013,48.7+0.009*Math.sin(t/20),2.1+0.014*Math.cos(t/20),102,s===1?112:82,-t*180/Math.PI/20,35*Math.sin(t/6),3*Math.sin(t/5),0.35*Math.sin(t/4),118.125,112.3,88,68,14.1,50*(Math.floor(t/5)%3),4.3,Math.floor(t/5)%3,110,
+  (184-25*Math.cos(t/5))*rad, t%15>=4?1:0,1,t%12<4?1:0,t%15>=9?1:0,(Math.floor(t/5)%3)/2,0])
  else if(location.protocol==='file:'){
   show(null,'Ouvre le lien http://127.0.0.1 indiqué par Demarrer.cmd.')
  }else try{
