@@ -3,13 +3,22 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 state = None
+status = "Initialisation"
+def report(message):
+    global status
+    if status != message:
+        status = message
+        print(message, flush=True)
+
 fields = [('TITLE',None),('AIRSPEED INDICATED','knots'),('PLANE PITCH DEGREES','degrees'),
           ('PLANE BANK DEGREES','degrees'),('INDICATED ALTITUDE','feet'),
-          ('PLANE HEADING DEGREES MAGNETIC','degrees'),('VERTICAL SPEED','feet per minute'),
+          ('PLANE HEADING DEGREES MAGNETIC','degrees'),('VERTICAL SPEED','feet per second'),
           ('GENERAL ENG RPM:1','rpm'),('KOHLSMAN SETTING MB:1','millibars'),('PLANE LATITUDE','degrees'),('PLANE LONGITUDE','degrees'),('GROUND VELOCITY','knots'),('FUEL TOTAL QUANTITY','liters'),('PLANE HEADING DEGREES TRUE','degrees')]
 def decode(data):
     title = data[40:168].split(b'\0')[0].decode('utf8','replace')
-    return [title,*struct.unpack_from('<13d',data,168)]
+    values = [title,*struct.unpack_from('<13d',data,168)]
+    values[6] *= 60
+    return values
 
 def session(dll):
     global state
@@ -17,13 +26,30 @@ def session(dll):
     def call(name,*args):
         hr=getattr(dll,'SimConnect_'+name)(h,*args)
         if hr<0: raise RuntimeError(name,hex(hr & 0xffffffff))
-    if dll.SimConnect_Open(c.byref(h),b'Cockpit Duo',None,0,None,0)<0:
-        raise RuntimeError('En attente de MSFS')
+    # SIMCONNECT_OPEN_CONFIGINDEX_LOCAL ignores remote SimConnect.cfg settings.
+    failures = []
+    for index,mode in [(-1,"local"),(0,"défaut")]:
+        h = c.c_void_p()
+        hr = dll.SimConnect_Open(c.byref(h),b'Cockpit Duo',None,0,None,index)
+        if hr >= 0 and h.value:
+            break
+        failures.append(f"{mode} 0x{hr & 0xffffffff:08X}")
+    else:
+        raise RuntimeError("SimConnect_Open — " + ", ".join(failures) +
+                           ". Nouvelle tentative toutes les 2 s.")
     try:
+        report("SimConnect ouvert. En attente des données de vol…")
+        packets = {}
+        def remember(label):
+            packet = c.c_uint()
+            if dll.SimConnect_GetLastSentPacketID(h,c.byref(packet)) >= 0:
+                packets[packet.value] = label
         for name,unit in fields:
             call('AddToDataDefinition',1,name.encode(),unit.encode() if unit else None,
                  4 if unit else 8,c.c_float(0),-1)
+            remember(name)
         call('RequestDataOnSimObject',1,1,0,3,0,0,1,0)
+        remember("requête de vol")
         ptr,size=c.c_void_p(),c.c_uint()
         last=time.monotonic()
         while time.monotonic()-last<8:
@@ -32,11 +58,17 @@ def session(dll):
                 continue
             data=c.string_at(ptr,size.value)
             kind=struct.unpack_from('<I',data,8)[0]
-            if kind==3: break
-            if kind==1: raise RuntimeError('Exception SimConnect',struct.unpack_from('<III',data,12))
+            if kind==3: raise RuntimeError('FS2024 a fermé la connexion.')
+            if kind==1:
+                code,packet,index = struct.unpack_from('<III',data,12)
+                field = packets.get(packet,f"paquet {packet}")
+                raise RuntimeError(f"Erreur SimConnect {code} — {field} (index {index})")
             if kind==8:
-                state=json.dumps(decode(data),allow_nan=False).encode()
+                values = decode(data)
+                state=json.dumps(values,allow_nan=False).encode()
+                report("Données reçues — " + (values[0] or "titre vide"))
                 last=time.monotonic()
+        raise RuntimeError("Aucune donnée depuis 8 s. Vérifie la pause et le chargement du vol. Reconnexion…")
     finally:
         state=None
         dll.SimConnect_Close(h)
@@ -44,12 +76,13 @@ def session(dll):
 def reader(dll):
     while True:
         try: session(dll)
-        except Exception as error: print(error)
+        except Exception as error: report(str(error))
         time.sleep(2)
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path=='/data': body,mime=state or b'null','application/json'
+        elif self.path=='/status': body,mime=json.dumps(status).encode(),'application/json'
         elif self.path=='/': body,mime=Path(__file__).with_name('Cockpit.html').read_bytes(),'text/html; charset=utf-8'
         else: return self.send_error(404)
         self.send_response(200)
@@ -61,7 +94,14 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__=='__main__':
     import importlib.util
-    dll=c.WinDLL(str(Path(importlib.util.find_spec('SimConnect').origin).with_name('SimConnect.dll')))
+    bundled = Path(importlib.util.find_spec('SimConnect').origin).with_name('SimConnect.dll')
+    sdk = Path('C:/MSFS 2024 SDK/SimConnect SDK/lib/SimConnect.dll')
+    library = sdk if sdk.is_file() else bundled
+    print("Bibliothèque SimConnect", library)
+    dll = c.WinDLL(str(library))
+    dll.SimConnect_Open.argtypes = [c.POINTER(c.c_void_p), c.c_char_p, c.c_void_p,
+                                    c.c_uint32, c.c_void_p, c.c_uint32]
+    dll.SimConnect_Open.restype = c.c_int32
     server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
     threading.Thread(target=reader,args=(dll,),daemon=True).start()
     url='http://127.0.0.1:'+str(server.server_port)
