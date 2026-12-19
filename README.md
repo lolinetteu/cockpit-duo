@@ -41,8 +41,8 @@ Les rubans indiquent la vitesse air en km/h et l’altitude en pieds. GS affiche
 
 - HUILE s’allume sous 25 psi ou au-dessus de 118 °C. ESS indique un niveau inférieur à 10 % de la capacité totale. Ces seuils sont indicatifs.
 - ALT signale un alternateur inactif. Si cet état manque, le voyant utilise une tension inférieure à 11,5 V.
-- POMPE indique une pompe active ou commandée. VOLETS s’allume dès que le cran ou le pourcentage de commande indique une sortie, ou si le volet gauche reste déployé. Ce voyant ne confirme donc pas la position physique à lui seul.
-- PITOT et PHARE suivent le réchauffage Pitot et le phare d’atterrissage.
+- POMPE indique une pompe active ou commandée. VOLETS suit le cran affiché. Il reste éteint à 0 et s’allume aux crans 1 et 2.
+- ATTERRIS suit le phare d’atterrissage.
 
 Ces voyants sont une interprétation des variables standard SimConnect. Une information absente sans valeur de repli laisse le voyant éteint.
 
@@ -50,8 +50,12 @@ Ces voyants sont une interprétation des variables standard SimConnect. Une info
 
 Cliquer sur une bascule pour inverser son état. En démo, les changements restent locaux. En mode SimConnect, les clics commandent l’avion chargé dans FS2024, même si le profil Robin a été sélectionné manuellement.
 
-- ANTI-COL commande le feu de balise, NAV les feux de position, PHARE le phare d’atterrissage et TAXI le feu de roulage.
+- ANTI-COL commande le feu de balise, NAV les feux de position, ATTERRIS le phare d’atterrissage et ROULAGE le feu de roulage.
 - BAT et ALT commandent la batterie principale et l’alternateur 1. POMPE commande la pompe électrique du moteur 1.
 - RADIO actionne le général avionique, qui peut alimenter plusieurs appareils selon l’avion.
 
 Le trait vert marque une commande sur 1. Le trait orange indique une attente de confirmation. Un point d’interrogation signifie que la position est indisponible et le clic est désactivé. Les autres boutons sont décoratifs.
+
+### Chronomètre du Robin
+
+Les clics successifs sur SET démarrent, arrêtent puis remettent à zéro le chronomètre. Le voyant vert indique la marche, le voyant orange l’arrêt. Le temps affiché en heures, minutes et secondes suit le temps réel du navigateur, y compris pendant une pause de FS2024. Un rechargement de la page réinitialise le chrono.
