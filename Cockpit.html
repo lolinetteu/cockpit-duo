@@ -172,16 +172,47 @@ const face=document.createElement('canvas')
 face.width=2880;face.height=1520
 face.setAttribute('aria-label','Planche de bord Robin DR400')
 panel.replaceChildren(face)
+const switches=[
+ ['beacon','ANTI-COL',1009,68,33],['nav','NAV',1063,68,34],
+ ['landing','PHARE',1117,68,35],['taxi','TAXI',1171,68,36],
+ ['battery','BAT',164,668,37],['alt','ALT',239,668,38],
+ ['pump','POMPE',805,669,32],['radio','RADIO',963,572,39]
+]
+const demo={beacon:1,nav:0,landing:0,taxi:0,battery:1,alt:1,pump:0,radio:1}
+const positions={},waiting=new Map()
+let current=null,notice='',expiry=0
+function warn(msg){notice=msg;expiry=performance.now()+3500}
+function hit(e){
+ const r=face.getBoundingClientRect()
+ const x=(e.clientX-r.left)*1440/r.width,y=(e.clientY-r.top)*760/r.height
+ return switches.find(([, ,sx,sy])=>Math.abs(x-sx)<25&&Math.abs(y-sy)<32)
+}
+face.onpointermove=e=>face.style.cursor=current&&hit(e)?'pointer':'default'
+face.onclick=async e=>{
+ const item=hit(e)
+ if(!current||!item)return
+ const [key,name,,,idx]=item
+ if(src.selectedIndex){demo[key]=+!demo[key];return}
+ if(!Number.isFinite(current[idx]))return warn(name+' · état indisponible')
+ if(waiting.has(key))return
+ const target=!current[idx]
+ waiting.set(key,{target,time:performance.now()})
+ try{
+  const res=await fetch('/switch',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({key,target,title:current[0]}),signal:AbortSignal.timeout(2000)})
+  if(!res.ok)throw Error()
+ }catch{waiting.delete(key);warn(name+' · commande refusée')}
+}
 function robinLights(d){
  const pressure=d[20], oil=d[19], voltage=d[21], capacity=d[25]>0?d[25]:110
  const [,pump,generator,pitot,landing,extension,switchPump]=d.slice(26)
  const on=value=>Number.isFinite(value)&&value!==0
- const deployed=Number.isFinite(extension)?extension>.001:(d[23]>0||d[22]>0)
+ const deployed=extension>.001||d[23]>0||d[22]>0
  return [
   (Number.isFinite(pressure)&&pressure<25)||oil>118,
   Number.isFinite(generator)?!generator:Number.isFinite(voltage)&&voltage<11.5,
   Number.isFinite(d[12])&&d[12]<capacity*.1,
-  on(pump??switchPump),deployed,on(pitot),on(landing)
+  on(pump)||on(switchPump),deployed,on(pitot),on(landing)
  ]
 }
 function robinAttitude(d){
@@ -293,10 +324,7 @@ function robinPanel(d){
   label(s,x+31,64,12,lit?'#151316':'#bcb8b5')
  })
  label('R O B I N    •    D R  4 0 0',487,103,16)
- ;['TABLEAU','RADIO','CABINE'].forEach((s,i)=>{knob(778+77*i,69);label(s,778+77*i,105,11)})
- ;['ANTI-COL','NAV','PHARE','TAXI'].forEach((s,i)=>{
-  let x=1000+i*55;rect(x,47,32,43,4,black);rect(x+4,52,24,29,3,'#49494b');label(s,x+16,106,10)
- })
+ ;['TABLEAU','ÉCLAIR.','CABINE'].forEach((s,i)=>{knob(778+77*i,69);label(s,778+77*i,105,11)})
  for(let x of [236,1204])screw(x,78)
  for(let x of [119,1168])local(x,230,()=>{
   disk(50,'#696156');disk(45,ink);disk(36,'#090a0d')
@@ -340,7 +368,7 @@ function robinPanel(d){
  ;[com,nav].forEach((v,i)=>{
   let y=380+i*72
   rect(796,y-32,290,64,5,'#302f30');rect(840,y-23,202,46,4,'#0c1918')
-  label(i?'NAV 1':'COM 1',875,y,14,lcd);label(fmt(v,i?2:3),974,y,25,lcd)
+  label(i?'NAV 1':'COM 1',875,y,14,lcd);label(d[39]===0||d[37]===0?'—':fmt(v,i?2:3),974,y,25,lcd)
   knob(818,y);knob(1064,y)
  })
  // Engine instruments
@@ -372,10 +400,36 @@ function robinPanel(d){
  gauge(377,677,'ESS. L',fuel,0,tank,tank*.1,[tank*.2,tank],tank)
  gauge(484,677,'BUS V',volts,8,18,11.5,[13,14.8],15,1)
  gauge(805,575,'ESS. PSI',fuelPsi,0,10,.5,[.5,8],8,1)
- rect(100,539,210,92,12,'#19191b');label('DR 400',205,585,22,'#827c71')
- for(let x of [164,222]){rect(x,644,40,52,5,'#691b19');rect(x+3,646,34,32,5,'#ce3730');label(x===164?'BAT':'ALT',x+20,712,12,ink)}
- rect(873,538,181,78,6,cream);label('AVIATION  •  ROBIN',963,561,15,ink);label('DR 400',963,592,27,ink)
- ;['COM','NAV','GPS','ALT','BAT'].forEach((t,i)=>{knob(804+i*56,665,14);label(t,804+i*56,700,12,ink)})
+ rect(100,539,210,84,12,'#19191b');label('DR 400',205,585,22,'#827c71')
+ rect(871,524,186,105,6,cream)
+ ;['COM','NAV','GPS'].forEach((t,i)=>{knob(895+i*65,665,14);label(t,895+i*65,700,12,ink)})
+ switches.forEach(([key,name,x,y,idx])=>{
+  const active=Number.isFinite(d[idx])?!!d[idx]:null
+  const pending=waiting.get(key)
+  if(pending){
+   if(active===pending.target)waiting.delete(key)
+   else if(performance.now()-pending.time>2200){waiting.delete(key);warn(name+' · état non confirmé par FS2024')}
+  }
+  const top=y<100,red=key==='battery'||key==='alt'
+  const goal=active===null?0:active?1:-1
+  const old=positions[key]??goal
+  const tilt=positions[key]=Math.abs(goal-old)<.04?goal:old+(goal-old)*.55
+  local(x,y,()=>{
+   if(!top)g.scale(1.19,1.19)
+   rect(-21,-31,42,62,6,metal(-31,62,'#847e75','#383638','#080809'))
+   rect(-18,-28,36,56,4,'#080809')
+   const pivot=tilt*7
+   const light=red?'#ff5748':'#73777a',mid=red?'#b52122':'#373b3e',dark=red?'#560c10':'#121315'
+   const a=-25+Math.max(0,tilt)*4,b=25+Math.min(0,tilt)*4
+   rect(-16,a,32,pivot-a+2,3,metal(a,pivot-a,tilt>0?dark:light,mid),dark)
+   rect(-16,pivot,32,b-pivot,3,metal(pivot,b-pivot,tilt>0?light:mid,tilt>0?mid:dark),dark)
+   line(-14,pivot,14,pivot,1,'#ffffff70')
+   label('1',0,(a+pivot)/2,14,active===true?'#a2ffb6':'#eee7dd')
+   label('0',0,(b+pivot)/2,14,white)
+   line(-10,-28,10,-28,3,waiting.has(key)?gold:active===null?'#bcbaba':active?'#51ff88':'#17201a')
+   label(name+(active===null?' ?':''),0,40,top?10:12,top?cream:ink)
+  })
+ })
  const level=Number.isFinite(flapIndex)?flapIndex:
   Number.isFinite(flaps)?Math.round(flaps/50):null
  rect(1242,167,133,541,14,metal(167,541,'#393939','#151618'))
@@ -409,9 +463,12 @@ function identify(name){
 }
 function show(d,detail){
  let p=sel.selectedIndex||identify(d?.[0]||''),active=!!(p&&d)
+ current=active&&p===2?d:null
+ if(!current)waiting.clear()
  panel.className=active?'':'off'
  el('model').textContent=!d?'En attente de FS2024':!p?'Avion inconnu · choisis un profil':p===1?'Cessna 172 · G1000':'Robin DR400'
  el('statusLine').textContent=(document.fullscreenElement?el('model').textContent+'  ·  ':'')+(src.selectedIndex?'DÉMO':'SIMCONNECT')+'  /  '+(d?(d[0]||'Titre vide · choisis un profil'):detail||'Lance Demarrer.cmd sur le PC du simulateur et charge un vol.')
+ if(current&&performance.now()<expiry)el('statusLine').textContent+=' · '+notice
  el('info').textContent=active?'QNH '+Math.round(d[8])+' hPa   ·   '+(sel.selectedIndex?'Profil manuel':'Détection automatique'):'Données indisponibles'
  glass.hidden=!(active&&p===1)
  panel.hidden=!glass.hidden
@@ -421,11 +478,12 @@ function show(d,detail){
 }
 if(location.protocol==='file:')src.selectedIndex=1
 let generation=0
-src.onchange=()=>{generation++;sel.selectedIndex=0;show(null)}
+src.onchange=()=>{generation++;waiting.clear();expiry=0;sel.selectedIndex=0;show(null)}
 async function loop(){
  let s=src.selectedIndex,k=generation,t=performance.now()/1000
  if(s)show([s===1?'Cessna 172 Skyhawk G1000':'Robin DR400-100 Cadet',100+8*Math.sin(t/5),-3*Math.cos(t/6),s===1?15:-20*Math.sin(t/5),2500+80*Math.sin(t/6),s===1?(360-t*180/Math.PI/20%360):180-25*Math.cos(t/5),800*Math.cos(t/6),2350+80*Math.sin(t/5),1013,48.7+0.009*Math.sin(t/20),2.1+0.014*Math.cos(t/20),102,s===1?112:82,-t*180/Math.PI/20,35*Math.sin(t/6),3*Math.sin(t/5),0.35*Math.sin(t/4),118.125,112.3,88,68,14.1,50*(Math.floor(t/5)%3),4.3,Math.floor(t/5)%3,110,
-  (184-25*Math.cos(t/5))*rad, t%15>=4?1:0,1,t%12<4?1:0,t%15>=9?1:0,(Math.floor(t/5)%3)/2,0])
+  (184-25*Math.cos(t/5))*rad, demo.pump,demo.alt&&demo.battery,t%12<4?1:0,demo.landing&&demo.battery,
+  (Math.floor(t/5)%3)/2,demo.pump,demo.beacon,demo.nav,demo.landing,demo.taxi,demo.battery,demo.alt,demo.radio])
  else if(location.protocol==='file:'){
   show(null,'Ouvre le lien http://127.0.0.1 indiqué par Demarrer.cmd.')
  }else try{
