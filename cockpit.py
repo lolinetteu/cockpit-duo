@@ -19,7 +19,9 @@ extras = [
     ('TURN COORDINATOR BALL','position'), ('COM ACTIVE FREQUENCY:1','MHz'),
     ('NAV ACTIVE FREQUENCY:1','MHz'), ('GENERAL ENG OIL TEMPERATURE:1','celsius'),
     ('GENERAL ENG OIL PRESSURE:1','psi'), ('ELECTRICAL MAIN BUS VOLTAGE','volts'),
-    ('FLAPS HANDLE PERCENT','percent')
+    ('FLAPS HANDLE PERCENT','percent'),
+    ('GENERAL ENG FUEL PRESSURE:1','psi'), ('FLAPS HANDLE INDEX','number'),
+    ('FUEL TOTAL CAPACITY','liters')
 ]
 
 def decode(data):
