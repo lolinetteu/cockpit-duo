@@ -166,11 +166,11 @@ function identify(name){
  let s=name.toUpperCase().replace(/[^A-Z0-9]/g,'')
  return /DR400|ROB(IN)?100CADET/.test(s)?2:/C(ESSNA)?172|SKYHAWK/.test(s)?1:0
 }
-function show(d){
+function show(d,detail){
  let p=sel.selectedIndex||identify(d?.[0]||''),active=!!(p&&d)
  panel.className=active?'':'off'
  el('model').textContent=!d?'En attente de FS2024':!p?'Avion inconnu · choisis un profil':p===1?'Cessna 172 · G1000':'Robin DR400'
- el('statusLine').textContent=(document.fullscreenElement?el('model').textContent+'  ·  ':'')+(src.selectedIndex?'DÉMO':'SIMCONNECT')+'  /  '+(d?d[0]:'Lance Demarrer.cmd sur le PC du simulateur et charge un vol.')
+ el('statusLine').textContent=(document.fullscreenElement?el('model').textContent+'  ·  ':'')+(src.selectedIndex?'DÉMO':'SIMCONNECT')+'  /  '+(d?(d[0]||'Titre vide · choisis un profil'):detail||'Lance Demarrer.cmd sur le PC du simulateur et charge un vol.')
  el('info').textContent=active?'QNH '+Math.round(d[8])+' hPa   ·   '+(sel.selectedIndex?'Profil manuel':'Détection automatique'):'Données indisponibles'
  glass.hidden=!(active&&p===1)
  panel.hidden=!glass.hidden
@@ -184,7 +184,16 @@ src.onchange=()=>{generation++;sel.selectedIndex=0;show(null)}
 async function loop(){
  let s=src.selectedIndex,k=generation,t=performance.now()/1000
  if(s)show([s===1?'Cessna 172 Skyhawk G1000':'Robin DR400-100 Cadet',100+8*Math.sin(t/5),-3*Math.cos(t/6),s===1?15:-20*Math.sin(t/5),2500+80*Math.sin(t/6),s===1?(360-t*180/Math.PI/20%360):180-25*Math.cos(t/5),800*Math.cos(t/6),2350+80*Math.sin(t/5),1013,48.7+0.009*Math.sin(t/20),2.1+0.014*Math.cos(t/20),102,112,-t*180/Math.PI/20])
- else try{let d=await (await fetch('/data',{signal:AbortSignal.timeout(1500)})).json();if(k===generation)show(d)}catch{if(k===generation)show(null)}
+ else if(location.protocol==='file:'){
+  show(null,'Ouvre le lien http://127.0.0.1 indiqué par Demarrer.cmd.')
+ }else try{
+  const read=async path=>(await fetch(path,{signal:AbortSignal.timeout(1500)})).json()
+  const d=await read('/data')
+  const detail=d?null:await read('/status').catch(()=>null)
+  if(k===generation)show(d,detail)
+ }catch{
+  if(k===generation)show(null,'Serveur local inaccessible. Rouvre la page depuis Demarrer.cmd.')
+ }
  setTimeout(loop,60)
 }
 loop()
