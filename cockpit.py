@@ -14,6 +14,14 @@ fields = [('TITLE',None),('AIRSPEED INDICATED','knots'),('PLANE PITCH DEGREES','
           ('PLANE BANK DEGREES','degrees'),('INDICATED ALTITUDE','feet'),
           ('PLANE HEADING DEGREES MAGNETIC','degrees'),('VERTICAL SPEED','feet per second'),
           ('GENERAL ENG RPM:1','rpm'),('KOHLSMAN SETTING MB:1','millibars'),('PLANE LATITUDE','degrees'),('PLANE LONGITUDE','degrees'),('GROUND VELOCITY','knots'),('FUEL TOTAL QUANTITY','liters'),('PLANE HEADING DEGREES TRUE','degrees')]
+extras = [
+    ('ELEVATOR TRIM PCT','percent over 100'), ('TURN INDICATOR RATE','radians per second'),
+    ('TURN COORDINATOR BALL','position'), ('COM ACTIVE FREQUENCY:1','MHz'),
+    ('NAV ACTIVE FREQUENCY:1','MHz'), ('GENERAL ENG OIL TEMPERATURE:1','celsius'),
+    ('GENERAL ENG OIL PRESSURE:1','psi'), ('ELECTRICAL MAIN BUS VOLTAGE','volts'),
+    ('FLAPS HANDLE PERCENT','percent')
+]
+
 def decode(data):
     title = data[40:168].split(b'\0')[0].decode('utf8','replace')
     values = [title,*struct.unpack_from('<13d',data,168)]
@@ -40,16 +48,27 @@ def session(dll):
     try:
         report("SimConnect ouvert. En attente des données de vol…")
         packets = {}
-        def remember(label):
+        def remember(label, extra=False):
             packet = c.c_uint()
             if dll.SimConnect_GetLastSentPacketID(h,c.byref(packet)) >= 0:
                 packets[packet.value] = label
+                if extra: optional.add(packet.value)
         for name,unit in fields:
             call('AddToDataDefinition',1,name.encode(),unit.encode() if unit else None,
                  4 if unit else 8,c.c_float(0),-1)
             remember(name)
         call('RequestDataOnSimObject',1,1,0,3,0,0,1,0)
         remember("requête de vol")
+        optional = set()
+        readings = [None] * len(extras)
+        for key,(name,unit) in enumerate(extras,2):
+            try:
+                call('AddToDataDefinition',key,name.encode(),unit.encode(),4,c.c_float(0),-1)
+                remember(name, True)
+                call('RequestDataOnSimObject',key,key,0,3,0,0,4,0)
+                remember(name, True)
+            except RuntimeError as err:
+                print(name,err)
         ptr,size=c.c_void_p(),c.c_uint()
         last=time.monotonic()
         while time.monotonic()-last<8:
@@ -62,9 +81,20 @@ def session(dll):
             if kind==1:
                 code,packet,index = struct.unpack_from('<III',data,12)
                 field = packets.get(packet,f"paquet {packet}")
+                if packet in optional:
+                    print("Instrument indisponible",field,code)
+                    continue
                 raise RuntimeError(f"Erreur SimConnect {code} — {field} (index {index})")
             if kind==8:
-                values = decode(data)
+                key = struct.unpack_from('<I',data,12)[0]
+                if 2 <= key < len(extras)+2:
+                    if len(data)>=48:
+                        value = struct.unpack_from('<d',data,40)[0]
+                        if key == 2: value *= 100
+                        if key == 3: value *= 180 / 3.141592653589793
+                        readings[key-2] = value if abs(value)<1e9 else None
+                    continue
+                values = decode(data) + readings
                 state=json.dumps(values,allow_nan=False).encode()
                 report("Données reçues — " + (values[0] or "titre vide"))
                 last=time.monotonic()
