@@ -21,7 +21,11 @@ extras = [
     ('GENERAL ENG OIL PRESSURE:1','psi'), ('ELECTRICAL MAIN BUS VOLTAGE','volts'),
     ('FLAPS HANDLE PERCENT','percent'),
     ('GENERAL ENG FUEL PRESSURE:1','psi'), ('FLAPS HANDLE INDEX','number'),
-    ('FUEL TOTAL CAPACITY','liters')
+    ('FUEL TOTAL CAPACITY','liters'),
+    ('GPS GROUND MAGNETIC TRACK','radians'), ('GENERAL ENG FUEL PUMP ON:1','bool'),
+    ('GENERAL ENG GENERATOR ACTIVE:1','bool'), ('PITOT HEAT','bool'),
+    ('LIGHT LANDING ON','bool'), ('TRAILING EDGE FLAPS LEFT PERCENT','percent over 100'),
+    ('GENERAL ENG FUEL PUMP SWITCH:1','bool')
 ]
 
 def decode(data):
