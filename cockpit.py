@@ -1,3 +1,4 @@
+import queue
 import ctypes as c, struct, time, threading, json, webbrowser
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -25,8 +26,46 @@ extras = [
     ('GPS GROUND MAGNETIC TRACK','radians'), ('GENERAL ENG FUEL PUMP ON:1','bool'),
     ('GENERAL ENG GENERATOR ACTIVE:1','bool'), ('PITOT HEAT','bool'),
     ('LIGHT LANDING ON','bool'), ('TRAILING EDGE FLAPS LEFT PERCENT','percent over 100'),
-    ('GENERAL ENG FUEL PUMP SWITCH:1','bool')
+    ('GENERAL ENG FUEL PUMP SWITCH:1','bool'),
+    ('LIGHT BEACON','bool'), ('LIGHT NAV','bool'), ('LIGHT LANDING','bool'),
+    ('LIGHT TAXI','bool'), ('ELECTRICAL MASTER BATTERY:1','bool'),
+    ('GENERAL ENG GENERATOR SWITCH:1','bool'), ('AVIONICS MASTER SWITCH:1','bool')
 ]
+
+# Index in the telemetry array and whitelisted simulator event.
+controls = {
+    'beacon': (33,'TOGGLE_BEACON_LIGHTS'),
+    'nav': (34,'TOGGLE_NAV_LIGHTS'),
+    'landing': (35,'LANDING_LIGHTS_SET'),
+    'taxi': (36,'TOGGLE_TAXI_LIGHTS'),
+    'battery': (37,'TOGGLE_MASTER_BATTERY'),
+    'alt': (38,'TOGGLE_ALTERNATOR1'),
+    'pump': (32,'TOGGLE_ELECT_FUEL_PUMP1'),
+    'radio': (39,'AVIONICS_MASTER_SET')
+}
+commands = queue.Queue(maxsize=8)
+
+def dispatch(values, call, remember, mapped):
+    # Execute only on the SimConnect thread, against fresh aircraft data.
+    try:
+        when,title,key,target = commands.get_nowait()
+    except queue.Empty:
+        return
+    index,event = controls[key]
+    if time.monotonic()-when>1 or title!=values[0] or values[index] is None:
+        return
+    if bool(values[index]) == target:
+        return
+    event_id = 100+index
+    try:
+        if key not in mapped:
+            call('MapClientEventToSimEvent',event_id,event.encode())
+            remember(event,True)
+            mapped.add(key)
+        call('TransmitClientEvent',0,event_id,int(target),1,0x10)
+        remember(event,True)
+    except RuntimeError as err:
+        print(event,err)
 
 def decode(data):
     title = data[40:168].split(b'\0')[0].decode('utf8','replace')
@@ -65,6 +104,7 @@ def session(dll):
             remember(name)
         call('RequestDataOnSimObject',1,1,0,3,0,0,1,0)
         remember("requête de vol")
+        mapped = set()
         optional = set()
         readings = [None] * len(extras)
         for key,(name,unit) in enumerate(extras,2):
@@ -101,6 +141,7 @@ def session(dll):
                         readings[key-2] = value if abs(value)<1e9 else None
                     continue
                 values = decode(data) + readings
+                dispatch(values,call,remember,mapped)
                 state=json.dumps(values,allow_nan=False).encode()
                 report("Données reçues — " + (values[0] or "titre vide"))
                 last=time.monotonic()
@@ -116,6 +157,30 @@ def reader(dll):
         time.sleep(2)
 
 class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        origin = f'http://127.0.0.1:{self.server.server_port}'
+        if self.path!='/switch' or self.headers.get('Origin')!=origin or self.headers.get('Content-Type')!='application/json':
+            return self.send_error(403)
+        snapshot = state
+        if not snapshot:
+            return self.send_error(409)
+        try:
+            size = int(self.headers.get('Content-Length','0'))
+            if not 0<size<=1024:
+                raise ValueError
+            item = json.loads(self.rfile.read(size))
+            key,target = item['key'],item['target']
+            values = json.loads(snapshot)
+            if type(target)!=bool or item['title']!=values[0] or values[controls[key][0]] is None:
+                return self.send_error(409)
+            commands.put_nowait((time.monotonic(),values[0],key,target))
+        except (ValueError,TypeError,KeyError):
+            return self.send_error(400)
+        except queue.Full:
+            return self.send_error(429)
+        self.send_response(202)
+        self.end_headers()
+
     def do_GET(self):
         if self.path=='/data': body,mime=state or b'null','application/json'
         elif self.path=='/status': body,mime=json.dumps(status).encode(),'application/json'
