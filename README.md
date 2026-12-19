@@ -20,3 +20,17 @@ Le serveur écoute uniquement sur 127.0.0.1. Si la page ne s’ouvre pas, copier
 Le champ TITLE de SimConnect commande la sélection. Les C172 et Skyhawk utilisent tous la présentation numérique et les DR400 la présentation analogique. Pour une livrée inconnue, sélectionner le profil manuellement. Revenir à Profil auto pour réactiver la détection.
 
 Lecture seule. Les essais utilisent des données simulées. La connexion à FS2024 reste à valider sous Windows.
+
+## Repères du DR400
+
+Plages indicatives choisies pour la simulation, à confirmer pour la variante utilisée. Les valeurs sont réglables dans les cinq appels à `gauge` de Cockpit.html.
+
+| Cadran | Vert | Rouge |
+|---|---|---|
+| Pression d’huile | 55 à 95 psi | sous 25 ou au-dessus de 115 psi |
+| Température d’huile | 60 à 115 °C | au-dessus de 118 °C |
+| Essence | 20 à 100 % du réservoir | sous 10 % |
+| Bus électrique 14 V | 13 à 14,8 V | sous 11,5 ou au-dessus de 15 V |
+| Pression d’essence | 0,5 à 8 psi | hors de cette plage |
+
+La quantité reste affichée en litres. Si la capacité manque, l’échelle utilise 110 L. Les volets reprennent le cran de la commande SimConnect, ou le pourcentage arrondi au cran le plus proche si l’index manque. La démo change de cran toutes les cinq secondes.
