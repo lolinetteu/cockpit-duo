@@ -30,6 +30,7 @@ function scale(min,max,step,major,angle,fmt=x=>x){
  turn(a,()=>line(0,-124,0,m?-110:-117,m?3:1.5))
  if(m)label(fmt(x),95*Math.sin(a*rad),-95*Math.cos(a*rad),15)}
 }
+const speedBands=[[50,92,'#ffffff'],[92,140,'#36e47d'],[140,165,'#ffdc35'],[165,Infinity,'#ff4242']]
 function rpmBands(radius,width){
  for(const [lo,hi,color] of [[0,3000,'#556676'],[2000,2500,'#35e57a'],[2600,3000,'#ff4242']]){
   g.beginPath()
@@ -101,6 +102,11 @@ function draw(i,d){
  let speed=i===0,vertical=i===5,max=speed?180:vertical?20:30
  let value=speed?ias:vertical?vs/100:rpm/100
  let angle=x=>vertical?-90+x*8:-150+300*x/max
+ if(speed)for(const [lo,hi,color] of speedBands){
+  g.beginPath()
+  g.arc(0,0,122,(angle(lo)-90)*rad,(angle(Math.min(hi,max))-90)*rad)
+  g.strokeStyle=color;g.lineWidth=10;g.stroke()
+ }
  if(i===3)rpmBands(122,9)
  scale(vertical?-20:0,max,speed?5:1,speed?20:5,angle)
  label(speed?'VITESSE':vertical?'VARIO':'MOTEUR',0,-45)
@@ -281,10 +287,16 @@ function robinAttitude(d){
  for(const [left,v,step] of [[true,ias,10],[false,alt,100]]){
   const x=left?-178:82,w=left?72:96
   g.save();clip(x,-130,w,238);box(x,-130,w,238,'#0a1c39a6')
+  const spacing=left?44:65
+  if(left)for(const [lo,hi,color] of speedBands){
+   const top=Math.max(-130,(v-hi)*spacing/step)
+   const bottom=Math.min(108,(v-lo)*spacing/step)
+   if(bottom>top)box(-116,top,10,bottom-top,color)
+  }
   for(let j=Math.floor(v/step*5)-17;j<=Math.floor(v/step*5)+17;j++){
    if(left&&j<0)continue
-   const y=(v/step-j/5)*(left?44:65)
-   const edge=left?-106:82
+   const y=(v/step-j/5)*spacing
+   const edge=left?-116:82
    line(edge,y,edge+(left?-1:1)*(j%5?6:11),y,1.6)
    if(j%5===0)label(j*step/5,left?-146:128,y,18,'#e0e6f4')
   }
@@ -471,7 +483,7 @@ function robinPanel(d){
  g.save();g.translate(-139,0)
  // Positive pitch trim is nose up, towards the bottom of the console.
  rect(1242,167,133,541,14,metal(167,541,'#393939','#151618'))
- label('TRIM',1308,199,22);label('PIQUER',1308,234,15)
+ label('TRIM',1308,199,22)
  rect(1287,257,14,352,6,'#030406')
  for(let j=-10;j<=10;j++)line(1304,433+j*17,j%5?1317:1331,433+j*17,2)
  line(1304,433,1348,433,5,green)
@@ -479,7 +491,7 @@ function robinPanel(d){
   const y=433+Math.max(-100,Math.min(100,trim))*1.7
   rect(1261,y-10,46,20,5,cream);label('▶',1313,y,20,gold)
  }
- label('CABRER',1308,635,15);label(fmt(trim)+' %',1308,673,23,gold)
+ label(fmt(trim)+' %',1308,673,23,gold)
  g.restore()
 }
 function identify(name){
