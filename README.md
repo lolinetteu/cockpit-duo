@@ -69,6 +69,6 @@ Les indications GPS dépendent des variables standard que FS2024 expose pour le 
 
 ### Diamond DA40 NG
 
-La détection reconnaît DA40 NG et DA-40 NG dans le titre. Pour les autres titres, choisir le profil à la main. Cliquer sur l’écran droit pour alterner entre la page de démarrage et la trace GPS des cinq dernières minutes.
+La détection reconnaît DA40 NG et DA-40 NG dans le titre. Pour les autres titres, choisir le profil à la main. L’écran droit affiche automatiquement la trace GPS des cinq dernières minutes, nord vrai en haut.
 
 Les bascules LANDING, TAXI, POSITION et STROBE commandent les feux du simulateur en mode connecté. Les autres touches et les commandes moteur sont décoratives. POWER LEVER indique la position de la manette en pourcentage. PROP RPM indique le régime de l’hélice. Les données optionnelles absentes sont signalées par un tiret ou un point d’interrogation. Les arcs de vitesse sont indicatifs pour la simulation.
