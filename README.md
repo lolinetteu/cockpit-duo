@@ -5,7 +5,7 @@ Tableau de bord local pour Microsoft Flight Simulator 2024 sur un deuxième moni
 ## Démarrer
 
 1. [Télécharger le ZIP](https://github.com/lolinetteu/cockpit-duo/archive/refs/heads/main.zip) et extraire le dossier entier.
-2. Pour une démo sans installation, ouvrir **Cockpit.html** dans Edge ou Chrome et choisir Démo C172 ou Démo DR400.
+2. Pour une démo sans installation, ouvrir **Cockpit.html** dans Edge ou Chrome et choisir Démo C172, Démo DR400 ou Démo DA40 NG.
 3. Pour un vol connecté, installer [Python 3.12 64 bits](https://www.python.org/downloads/windows/) avec le lanceur py, puis ouvrir **Demarrer.cmd**. Le premier lancement nécessite Internet pour installer SimConnect 0.4.26 dans un environnement Python local.
 4. Laisser la console ouverte et charger un vol. Dans la page ouverte automatiquement, conserver **SimConnect** et **Profil auto**.
 5. Avec **Windows + P**, choisir **Étendre**. Déplacer la fenêtre du navigateur avec **Windows + Maj + ← ou →**, puis cliquer sur **Plein écran**. **Échap** rétablit les menus.
@@ -14,6 +14,7 @@ Le serveur écoute uniquement sur 127.0.0.1. Si la page ne s’ouvre pas, copier
 
 ## Profils
 
+- **Diamond DA40 NG** — double écran, instruments de secours, compas et éclairage.
 - **Cessna 172** — deux écrans simplifiés inspirés du G1000. Le PFD indique le cap magnétique. Le MFD affiche le régime, le carburant total, la vitesse sol et cinq minutes de trace GPS, nord vrai en haut. Sans cartographie ni plan de vol.
 - **Robin DR400-100 Cadet** — planche claire inspirée du F-GYKI, vitesse en KT, trim vertical à droite. Les voyants suivent les données simulées. Les huit bascules sont cliquables. Les instruments supplémentaires affichent un tiret si leur donnée est indisponible.
 
@@ -65,3 +66,9 @@ Les clics successifs sur SET démarrent, arrêtent puis remettent à zéro le ch
 Le PFD présente les fréquences NAV et COM actives et en attente, les paramètres moteur, les rubans de vitesse et d’altitude et la rose de cap. Le calage est en inHg, la vitesse en KT et le carburant de la colonne moteur en gallons US. Le second écran conserve les litres. Les plages de vitesse sont indicatives pour un C172S.
 
 Les indications GPS dépendent des variables standard que FS2024 expose pour le vol actif. Le CDI est simplifié avec une pleine déviation à 1 NM. Les touches inférieures sont décoratives. Le fond représente l’attitude sans relief réel. Les données de démonstration sont fictives.
+
+### Diamond DA40 NG
+
+La détection reconnaît DA40 NG et DA-40 NG dans le titre. Pour les autres titres, choisir le profil à la main. Cliquer sur l’écran droit pour alterner entre la page de démarrage et la trace GPS des cinq dernières minutes.
+
+Les bascules LANDING, TAXI, POSITION et STROBE commandent les feux du simulateur en mode connecté. Les autres touches et les commandes moteur sont décoratives. POWER LEVER indique la position de la manette en pourcentage. PROP RPM indique le régime de l’hélice. Les données optionnelles absentes sont signalées par un tiret ou un point d’interrogation. Les arcs de vitesse sont indicatifs pour la simulation.
