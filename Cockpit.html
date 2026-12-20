@@ -265,7 +265,7 @@ const diamondLights=[
  ['nav','POSITION',464,211,34],['strobe','STROBE',518,211,67]
 ]
 const diamondBands=[[58,108,white],[60,129,'#34c85e'],[129,172,yellow],[172,220,'#ff4242']]
-let diamondActive=false,diamondMap=false
+let diamondActive=false
 function diamondEngine(d){
  const num=(v,n=0)=>Number.isFinite(v)?v.toFixed(n):'—'
  box(0,48,113,562,'#090d10')
@@ -367,14 +367,7 @@ function diamondPanel(d){
   plate(x-57,278,590,472,11,shade(278,470,'#323439','#1b1d21','#282b30'))
   label('GARMIN',x+238,292,12,silver)
   plate(x-5,301,486,391,4,'#08090b')
-  if(!side||diamondMap)g.drawImage(screens[side].canvas,x,306,476,381)
-  else{
-   box(x,306,476,381,shade(306,381,'#171a20','#272a2f','#101114'))
-   label('GARMIN',x+135,492,41);label('▲',x+196,459,18,'#43a4ed')
-   label('G1000 NXi',x+342,455,19,silver)
-   label('DIAMOND  DA40 NG',x+342,482,13,cyan)
-   label('Cliquer sur l’écran pour continuer',x+238,652,16,silver)
-  }
+  g.drawImage(screens[side].canvas,x,306,476,381)
   for(let i=0;i<12;i++)key(x+20+i*39.6,720,34,'▲')
   for(let [cx,t] of [[x-29,'NAV'],[x+504,'COM']]){
    knob(cx,317,12);key(cx,346,32,'↔');label(t,cx,369,10,silver);knob(cx,397,17)
@@ -440,14 +433,13 @@ function chronoText(){
 function hit(e){
  const r=face.getBoundingClientRect()
  const x=(e.clientX-r.left)*1440/r.width,y=(e.clientY-r.top)*760/r.height
- if(diamondActive)return x>=905&&x<=1381&&y>=306&&y<=739?['map']:diamondLights.find(([, ,sx,sy])=>Math.abs(x-sx)<23&&Math.abs(y-sy)<32)
+ if(diamondActive)return diamondLights.find(([, ,sx,sy])=>Math.abs(x-sx)<23&&Math.abs(y-sy)<32)
  if(Math.abs(x-120)<=34&&Math.abs(y-446)<=17)return ['chrono']
  return switches.find(([, ,sx,sy])=>Math.abs(x-sx)<25&&Math.abs(y-sy)<32)
 }
 face.onpointermove=e=>face.style.cursor=(current||diamondActive)&&hit(e)?'pointer':'default'
 face.onclick=async e=>{
  const item=hit(e)
- if(diamondActive&&item?.[0]==="map"){diamondMap=!diamondMap;return}
  if(!current||!item)return
  const [key,name,,,idx]=item
  if(key==='chrono')return setChrono()
@@ -748,9 +740,8 @@ function show(d,detail){
  el('statusLine').textContent=(document.fullscreenElement?el('model').textContent+'  ·  ':'')+(src.selectedIndex?'DÉMO':'SIMCONNECT')+'  /  '+(d?(d[0]||'Titre vide · choisis un profil'):detail||'Lance Demarrer.cmd sur le PC du simulateur et charge un vol.')
  if(current&&performance.now()<expiry)el('statusLine').textContent+=' · '+notice
  el('info').textContent=active?'QNH '+Math.round(d[8])+' hPa   ·   '+(sel.selectedIndex?'Profil manuel':'Détection automatique'):'Données indisponibles'
- if(p!==3||!active)diamondMap=false
  diamondActive=active&&p===3
- face.setAttribute('aria-label',diamondActive?'Diamond DA40 NG, cliquer sur l’écran droit pour la trace GPS':'Planche de bord Robin DR400')
+ face.setAttribute('aria-label',diamondActive?'Diamond DA40 NG, trace GPS sur l’écran droit':'Planche de bord Robin DR400')
  glass.hidden=!(active&&p===1)
  panel.hidden=!glass.hidden
  if(diamondActive)return diamondPanel(d)
