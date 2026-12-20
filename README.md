@@ -59,3 +59,9 @@ Le trait vert marque une commande sur 1. Le trait orange indique une attente de 
 ### Chronomètre du Robin
 
 Les clics successifs sur SET démarrent, arrêtent puis remettent à zéro le chronomètre. Le voyant vert indique la marche, le voyant orange l’arrêt. Le temps affiché en heures, minutes et secondes suit le temps réel du navigateur, y compris pendant une pause de FS2024. Un rechargement de la page réinitialise le chrono.
+
+### Cessna 172 · écran principal
+
+Le PFD présente les fréquences NAV et COM actives et en attente, les paramètres moteur, les rubans de vitesse et d’altitude et la rose de cap. Le calage est en inHg, la vitesse en KT et le carburant de la colonne moteur en gallons US. Le second écran conserve les litres. Les plages de vitesse sont indicatives pour un C172S.
+
+Les indications GPS dépendent des variables standard que FS2024 expose pour le vol actif. Le CDI est simplifié avec une pleine déviation à 1 NM. Les touches inférieures sont décoratives. Le fond représente l’attitude sans relief réel. Les données de démonstration sont fictives.
