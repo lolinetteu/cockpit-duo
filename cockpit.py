@@ -41,7 +41,9 @@ extras = [
     ('GPS WP DISTANCE','meters'), ('GPS WP BEARING','radians'),
     ('GPS WP DESIRED TRACK','radians'), ('GPS WP CROSS TRK','meters'),
     ('GPS WP PREV ID',None), ('GPS WP NEXT ID',None),
-    ('AUTOPILOT HEADING LOCK DIR','degrees'), ('TRANSPONDER STATE:1','number')
+    ('AUTOPILOT HEADING LOCK DIR','degrees'), ('TRANSPONDER STATE:1','number'),
+    ('PROP RPM:1','rpm'), ('GENERAL ENG THROTTLE LEVER POSITION:1','percent'),
+    ('RECIP ENG CYLINDER HEAD TEMPERATURE:1','celsius'), ('LIGHT STROBE','bool')
 ]
 
 # Index in the telemetry array and whitelisted simulator event.
@@ -53,6 +55,7 @@ controls = {
     'battery': (37,'TOGGLE_MASTER_BATTERY'),
     'alt': (38,'TOGGLE_ALTERNATOR1'),
     'pump': (32,'TOGGLE_ELECT_FUEL_PUMP1'),
+    'strobe': (67,'STROBES_SET'),
     'radio': (39,'AVIONICS_MASTER_SET')
 }
 commands = queue.Queue(maxsize=8)
