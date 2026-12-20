@@ -29,7 +29,19 @@ extras = [
     ('GENERAL ENG FUEL PUMP SWITCH:1','bool'),
     ('LIGHT BEACON','bool'), ('LIGHT NAV','bool'), ('LIGHT LANDING','bool'),
     ('LIGHT TAXI','bool'), ('ELECTRICAL MASTER BATTERY:1','bool'),
-    ('GENERAL ENG GENERATOR SWITCH:1','bool'), ('AVIONICS MASTER SWITCH:1','bool')
+    ('GENERAL ENG GENERATOR SWITCH:1','bool'), ('AVIONICS MASTER SWITCH:1','bool'),
+    ('NAV STANDBY FREQUENCY:1','MHz'), ('NAV ACTIVE FREQUENCY:2','MHz'),
+    ('NAV STANDBY FREQUENCY:2','MHz'), ('COM STANDBY FREQUENCY:1','MHz'),
+    ('COM ACTIVE FREQUENCY:2','MHz'), ('COM STANDBY FREQUENCY:2','MHz'),
+    ('AIRSPEED TRUE','knots'), ('ENG FUEL FLOW GPH:1','gallons per hour'),
+    ('GENERAL ENG EXHAUST GAS TEMPERATURE:1','fahrenheit'), ('SUCTION PRESSURE','inHg'),
+    ('GENERAL ENG ELAPSED TIME:1','hours'), ('ELECTRICAL BATTERY LOAD','amperes'),
+    ('AMBIENT TEMPERATURE','celsius'), ('ZULU TIME','seconds'),
+    ('TRANSPONDER CODE:1','BCO16'), ('GPS IS ACTIVE WAY POINT','bool'),
+    ('GPS WP DISTANCE','meters'), ('GPS WP BEARING','radians'),
+    ('GPS WP DESIRED TRACK','radians'), ('GPS WP CROSS TRK','meters'),
+    ('GPS WP PREV ID',None), ('GPS WP NEXT ID',None),
+    ('AUTOPILOT HEADING LOCK DIR','degrees'), ('TRANSPONDER STATE:1','number')
 ]
 
 # Index in the telemetry array and whitelisted simulator event.
@@ -109,7 +121,8 @@ def session(dll):
         readings = [None] * len(extras)
         for key,(name,unit) in enumerate(extras,2):
             try:
-                call('AddToDataDefinition',key,name.encode(),unit.encode(),4,c.c_float(0),-1)
+                call('AddToDataDefinition',key,name.encode(),unit.encode() if unit else None,
+                     4 if unit else 8,c.c_float(0),-1)
                 remember(name, True)
                 call('RequestDataOnSimObject',key,key,0,3,0,0,4,0)
                 remember(name, True)
@@ -134,7 +147,9 @@ def session(dll):
             if kind==8:
                 key = struct.unpack_from('<I',data,12)[0]
                 if 2 <= key < len(extras)+2:
-                    if len(data)>=48:
+                    if extras[key-2][1] is None:
+                        readings[key-2] = data[40:168].split(b'\0')[0].decode('utf8','replace')
+                    elif len(data)>=48:
                         value = struct.unpack_from('<d',data,40)[0]
                         if key == 2: value *= 100
                         if key == 3: value *= 180 / 3.141592653589793
