@@ -57,25 +57,6 @@ function tachometer(rpm){
  label('TR/MIN',75,222,14,cyan)
  label(Math.round(rpm),75,198,26,rpm>2600?'#ff5252':white)
 }
-function vsiY(rate){
- return 191-Math.max(-2000,Math.min(2000,rate))*0.054
-}
-function verticalSpeed(rate){
- box(520,41,77,289,'#08172aea')
- label('FT/MIN',559,55,14,cyan)
- for(let n=-2000;n<=2000;n+=250){
-  const y=vsiY(n)
-  line(522,y,n%500?529:536,y,1.5)
-  if(n%500===0&&Math.abs(y-vsiY(rate))>19)label((n>0?'+':'')+n,565,y,14)
- }
- const y=vsiY(rate)
- g.fillStyle=cyan
- g.beginPath()
- g.moveTo(519,y);g.lineTo(533,y-12);g.lineTo(598,y-12)
- g.lineTo(598,y+12);g.lineTo(533,y+12);g.fill()
- const v=Math.round(rate)
- label((v>0?'+':'')+v,565,y,17,black)
-}
 function draw(i,d){
  let [name,ias,pitch,bank,alt,hdg,vs,rpm,qnh]=d
  g=gauges[i];g.setTransform(2,0,0,2,300,300);g.clearRect(-150,-150,300,300)
@@ -128,32 +109,157 @@ function screen(i,title){
  label(title,300,17,17,cyan)
 }
 let track=[],previous=''
-function digital([name,ias,pitch,bank,alt,hdg,vs,rpm,qnh,lat,lon,gs,fuel,trueHeading]){
- screen(0,'PFD    /    INSTRUMENTS DE VOL')
- g.save();g.beginPath();g.rect(0,34,600,412);g.clip();g.translate(262,191)
- turn(bank,()=>{
- g.translate(0,-pitch*6);box(-1100,-1100,2200,1100,'#1366b6');box(-1100,0,2200,1100,'#986039')
- line(-600,0,600,0,3)
- for(let j=-80;j<=80;j+=5)if(j){let w=j%10?24:56;line(-w,j*6,w,j*6);if(w===56)label(Math.abs(j),73,j*6,16)}
- })
- for(let a of [-60,-45,-30,-20,-10,0,10,20,30,45,60])turn(a,()=>line(0,-144,0,a%30?-134:-124,3))
- turn(bank,()=>label('▲',0,-113,20,yellow))
- for(let s of [-1,1]){line(s*140,0,s*42,0,9,black);line(s*140,0,s*42,0,5,yellow);line(s*42,0,s*42,16,5,yellow)}
- disk(5,yellow);g.restore()
- for(let [x,v,step,title] of [[60,ias,10,'IAS   KT'],[462,alt,100,'ALT   FT']]){
- box(x-51,52,102,278,'#0a1a30bb')
- for(let n=Math.floor(v/step)-3;n<=Math.floor(v/step)+3;n++){
- let y=191+(v/step-n)*44
- if(y>69&&y<319&&(n>=0||x>300)){label(n*step,x,y,19);let a=x<300?1:-1;line(x+a*38,y,x+a*50,y)}}
- box(x-55,170,110,42,'#000');label(Math.round(v),x,192,28)
- box(x-51,41,102,28);label(title,x,55,16,cyan)
+function primary(d){
+ const [,ias,pitch,bank,alt,hdg,vs,rpm,qnh,,,gs,fuel,,,,ball,com,nav,oil,psi,volts]=d
+ const [navSt,nav2,nav2St,comSt,com2,com2St,tas,flow,egt,vac,hrs,amps,oat,utc,xpdr,active,dist,brg,dtk,xtk,prev,next,bug,mode]=d.slice(40)
+ const pink='#ff54ed',dark='#090b11',grey='#bcc3cc',ok=Number.isFinite
+ const fmt=(v,n=0)=>ok(v)?v.toFixed(n):'—'
+ const deg=v=>ok(v)?String((Math.round(v)%360+360)%360).padStart(3,'0')+'°':'—'
+ const clamp=(v,l,h)=>Math.max(l,Math.min(h,v))
+ const point=(x,y,f)=>{g.save();g.translate(x,y);f();g.restore()}
+ function clip(x,y,w,h){g.beginPath();g.rect(x,y,w,h);g.clip()}
+ function poly(points,c){
+  g.beginPath();for(let [x,y] of points)g.lineTo(x,y)
+  g.closePath();g.fillStyle=c;g.fill();g.strokeStyle='#151820';g.lineWidth=1;g.stroke()
  }
- verticalSpeed(vs)
- g.save();g.translate(262,365);disk(100,'#091625ee')
- turn(-hdg,()=>{for(let a=0;a<360;a+=5)turn(a,()=>{line(0,-97,0,a%30?-91:-85);if(!(a%30))label(({0:'N',90:'E',180:'S',270:'W'})[a]||a/10,0,-73,16)})})
- line(0,-42,0,38,6);line(-36,-9,36,-9,5);line(-13,31,13,31,5);g.restore()
- box(218,246,88,34);label(String(Math.round(hdg+360)%360).padStart(3,'0')+'°',262,264,24,yellow)
- box(0,446,600,34);label('QNH  '+Math.round(qnh)+' hPa',95,463,17,cyan);label('V/S  '+Math.round(vs)+' ft/min',490,463,17,cyan)
+ function field(x,y,w,h,c=dark){
+  g.beginPath();g.roundRect(x,y,w,h,4);g.fillStyle=c;g.fill();g.lineWidth=1;g.strokeStyle='#69717e';g.stroke()
+ }
+ g=screens[0];g.setTransform(1.5,0,0,1.5,0,0)
+ box(0,0,800,640,dark)
+ // Attitude and bank scale
+ g.save();clip(114,0,686,570)
+ point(362,235,()=>{
+  turn(bank,()=>{
+   g.translate(0,-pitch*10)
+   const sky=g.createLinearGradient(0,-260,0,0)
+   sky.addColorStop(0,'#112ac4');sky.addColorStop(1,'#365de6')
+   const ground=g.createLinearGradient(0,0,0,330)
+   ground.addColorStop(0,'#213d17');ground.addColorStop(1,'#102209')
+   box(-1900,-1900,3800,1900,sky);box(-1900,0,3800,1900,ground)
+   line(-1000,0,1000,0,2)
+   for(let j=-90;j<=90;j+=2.5)if(j&&Math.abs(j-pitch)<=11){
+    let w=j%10===0?36:j%5===0?25:16
+    line(-w,j*10,w,j*10,1.6)
+    if(w===36)for(let s of [-1,1])label(Math.abs(j),s*51,j*10,15)
+   }
+  })
+  g.beginPath();g.arc(0,0,148,-150*rad,-30*rad);g.strokeStyle=white;g.lineWidth=1.5;g.stroke()
+  for(let n of [-60,-45,-30,-20,-10,0,10,20,30,45,60])
+   turn(n,()=>line(0,-148,0,n%30?-161:-169,2))
+  label('▼',0,-159,22)
+  turn(bank,()=>label('▲',0,-139,18))
+  if(ok(ball))line(clamp(ball,-1,1)*46-10,-126,clamp(ball,-1,1)*46+10,-126,5)
+  for(let s of [-1,1]){
+   line(124*s,0,158*s,0,8,dark);line(125*s,0,157*s,0,5,yellow)
+   poly([[0,0],[95*s,23],[55*s,23]],yellow)
+   line(0,0,72*s,22,1.5,'#615300')
+  }
+ })
+ g.restore()
+ // Rolling tapes and vertical speed in ft/min
+ for(const [left,v,step] of [[true,ias,10],[false,alt,100]]){
+  const x=left?118:548,w=left?70:84,edge=left?188:548
+  g.save();clip(x,101,w,264);box(x,101,w,264,'#08143288')
+  if(left)for(let [a,b,color] of [[40,85,white],[48,129,'#29bd4f'],[129,163,yellow],[163,350,'#ff453e']]){
+   const y=235+(v-b)*4.4
+   box(a===40?185:179,y,a===40?3:6,(b-a)*4.4,color)
+  }
+  for(let i=Math.floor(v/step*5)-17;i<=Math.floor(v/step*5)+17;i++){
+   if(left&&i<0)continue
+   const y=235+(v/step-i/5)*44
+   line(edge,y,edge+(left?-1:1)*(i%5?7:13),y,1.5)
+   if(i%5===0)label(i*step/5,left?145:597,y,18)
+  }
+  g.restore()
+  if(left)poly([[119,220],[174,220],[188,235],[174,250],[119,250]],dark)
+  else poly([[548,235],[562,220],[632,220],[632,250],[562,250]],dark)
+  label(Math.round(v),left?148:595,235,left?24:21)
+ }
+ field(118,365,70,23);label('TAS',131,377,10,grey);label(fmt(tas)+' KT',165,377,11)
+ field(548,365,84,23);label(fmt(qnh/33.86389,2)+' IN',590,377,15,cyan)
+ field(548,73,84,28);label('ALT  FT',590,87,14,cyan)
+ field(632,112,39,246,'#09173588')
+ for(let j=-2;j<=2;j++){
+  const y=235-j*53
+  line(633,y,642,y);label(j===0?'0':Math.abs(j),654,y,15)
+ }
+ const vy=235-clamp(vs,-2100,2100)*.053
+ poly([[632,vy],[646,vy-11],[704,vy-11],[704,vy+11],[646,vy+11]],dark)
+ label(Math.round(vs),674,vy,15)
+ // HSI
+ box(114,570,686,42,dark)
+ point(362,461,()=>{
+  disk(122,'#071108ca')
+  turn(-hdg,()=>{
+   for(let a=0;a<360;a+=5)turn(a,()=>{
+    line(0,-119,0,a%10?-113:-107,a%30?1.5:3)
+    if(!(a%30))label(({0:'N',90:'E',180:'S',270:'W'})[a]||a/10,0,-94,18)
+   })
+   if(ok(bug))turn(bug,()=>label('▼',0,-115,20,cyan))
+   if(active&&ok(dtk))turn(dtk/rad,()=>{
+    line(0,-83,0,-45,4,pink);line(0,47,0,91,4,pink);label('▲',0,-84,22,pink)
+    for(let i of [-2,-1,1,2])label('○',i*22,0,15,white)
+    if(ok(xtk)){const dx=clamp(-xtk/1852,-1,1)*44;line(dx,-39,dx,39,3,pink)}
+   })
+  })
+  line(0,-15,0,17,5);line(-15,-1,15,-1,5);line(-8,14,8,14,4)
+  label('GPS',-46,-29,14,pink)
+  if(active&&ok(xtk))label('XTK '+fmt(Math.abs(xtk)/1852,2)+' NM',0,35,13,pink)
+ })
+ field(326,315,72,29);label(deg(hdg),362,330,21);label('▼',362,349,17)
+ field(228,344,77,22);label('HDG '+deg(bug),266,355,13,cyan)
+ field(421,344,84,22);label('DTK '+(active?deg(dtk/rad):'—'),463,355,13,pink)
+ // Engine strip
+ box(0,45,114,567,'#0c0d0f');line(113,44,113,612,1,'#505158')
+ point(56,112,()=>{
+  for(let [a,b,c] of [[-98,98,white],[40,78,green],[78,98,'#ff4949']]){
+   g.beginPath();g.arc(0,0,46,(a-90)*rad,(b-90)*rad);g.strokeStyle=c;g.lineWidth=4;g.stroke()
+  }
+  turn(-98+196*clamp(rpm/3000,0,1),()=>line(0,0,0,-41,3))
+  disk(4,white);label('RPM',0,10,11,grey);label(fmt(rpm),0,31,23)
+ })
+ const rows=[['FFLOW GPH',flow,20,1],['OIL PRES',psi,120,0],['OIL TEMP °C',oil,150,0],['EGT °F',egt,1800,0],['VAC IN',vac,8,1],['FUEL GAL',fuel/3.78541,56,1]]
+ rows.forEach(([title,value,max,digits],i)=>{
+  let y=172+41*i
+  label(title,37,y,11,grey);label(fmt(value,digits),90,y,13)
+  line(11,y+17,102,y+17,4,'#59616a')
+  if(ok(value)){
+   let x=11+91*clamp(value/max,0,1)
+   line(11,y+17,x,y+17,4,'#3ac975');label('▼',x,y+11,13)
+  }
+  for(let j=0;j<=4;j++)line(11+j*22.75,y+13,11+j*22.75,y+21,1)
+ })
+ label('ENG HRS',37,432,12);label(fmt(hrs,1),88,432,13)
+ line(10,461,102,461,1,grey);label('ELECTRICAL',56,480,13,grey)
+ label('BUS',30,510,13);label(fmt(volts,1)+' V',78,510,14)
+ label('BAT',30,540,13);label(fmt(amps)+' A',78,540,14)
+ // Radios and active leg
+ for(let [x,t,a,b,c,e,n] of [[0,'N',nav,navSt,nav2,nav2St,2],[598,'C',com,comSt,com2,com2St,3]]){
+  field(x,0,202,47)
+  for(let i=0;i<2;i++){
+   let y=13+i*21
+   label(t+(i+1),x+17,y,13,grey);label(fmt(i?c:a,n),x+68,y,17)
+   label('↔',x+112,y,15,cyan);label(fmt(i?e:b,n),x+158,y,17,grey)
+  }
+ }
+ field(207,0,386,46)
+ label(active?[(prev||'DCT').slice(0,8),'→',(next||'—').slice(0,8)].join(' '):'GPS',295,15,15,pink)
+ label('DIS '+(active?fmt(dist/1852,1):'—')+' NM',438,15,14,pink)
+ label('BRG '+(active?deg(brg/rad):'—'),541,15,14,pink)
+ line(208,28,592,28,1,'#515565')
+ label('GS '+fmt(gs)+' KT',258,37,11,grey)
+ label('OAT  '+fmt(oat)+'°C',166,594,15)
+ label('XPDR',485,594,13,grey)
+ label((ok(xpdr)?Math.round(xpdr).toString(16).padStart(4,'0'):'—')+' '+(['OFF','STBY','TEST','ON','ALT','GND'][mode]||''),563,594,16,green)
+ label('UTC  '+(ok(utc)?new Date(utc*1000).toISOString().slice(11,19):'—'),725,594,15)
+ ;['Engine','Map/HSI','TFC Map','PFD Opt','OBS','CDI','ADF/DME','XPDR','Ident','Tmr/Ref','Nearest','Alerts'].forEach((t,i)=>{
+  field(i*800/12,612,800/12,28);label(t,(i+.5)*800/12,626,12)
+ })
+}
+function digital(d){
+ const [name,,,,,,,rpm,,lat,lon,gs,fuel,trueHeading]=d
+ primary(d)
  screen(1,'MFD    /    MOTEUR ET TRAJECTOIRE')
  box(150,34,450,412,'#102b36')
  for(let i=0;i<450;i+=45){line(150+i,34,150+i,445,1,'#214450');line(150,34+i,600,34+i,1,'#214450')}
@@ -518,9 +624,11 @@ let generation=0
 src.onchange=()=>{generation++;waiting.clear();expiry=0;sel.selectedIndex=0;show(null)}
 async function loop(){
  let s=src.selectedIndex,k=generation,t=performance.now()/1000
- if(s)show([s===1?'Cessna 172 Skyhawk G1000':'Robin DR400-100 Cadet',100+8*Math.sin(t/5),-3*Math.cos(t/6),s===1?15:-20*Math.sin(t/5),2500+80*Math.sin(t/6),s===1?(360-t*180/Math.PI/20%360):180-25*Math.cos(t/5),800*Math.cos(t/6),2350+80*Math.sin(t/5),1013,48.7+0.009*Math.sin(t/20),2.1+0.014*Math.cos(t/20),102,s===1?112:82,-t*180/Math.PI/20,35*Math.sin(t/6),3*Math.sin(t/5),0.35*Math.sin(t/4),118.125,112.3,88,68,14.1,50*(Math.floor(t/5)%3),4.3,Math.floor(t/5)%3,110,
+ if(s)show([s===1?'Cessna 172 Skyhawk G1000':'Robin DR400-100 Cadet',100+8*Math.sin(t/5),-3*Math.cos(t/6),s===1?-2:-20*Math.sin(t/5),2500+80*Math.sin(t/6),s===1?104+5*Math.sin(t/10):180-25*Math.cos(t/5),800*Math.cos(t/6),2350+80*Math.sin(t/5),1013,48.7+(s===1?-.000115*t:.009*Math.sin(t/20)),2.1+(s===1 ? .000694*t:.014*Math.cos(t/20)),102,s===1?112:82,s===1?104+5*Math.sin(t/10):-t*180/Math.PI/20,35*Math.sin(t/6),3*Math.sin(t/5),0.35*Math.sin(t/4),118.125,112.3,88,68,14.1,50*(Math.floor(t/5)%3),4.3,Math.floor(t/5)%3,110,
   (184-25*Math.cos(t/5))*rad, demo.pump,demo.alt&&demo.battery,t%12<4?1:0,demo.landing&&demo.battery,
-  (Math.floor(t/5)%3)/2,demo.pump,demo.beacon,demo.nav,demo.landing,demo.taxi,demo.battery,demo.alt,demo.radio])
+  (Math.floor(t/5)%3)/2,demo.pump,demo.beacon,demo.nav,demo.landing,demo.taxi,demo.battery,demo.alt,demo.radio,
+  110.50,113.90,110.50,124.850,124.850,124.850,105,8.2,1370,4.8,1,2,12,
+  40588+t,0x7000,1,8.1*1852,102*rad,111*rad,0.42*1852,'RW27','FPL000',360,4])
  else if(location.protocol==='file:'){
   show(null,'Ouvre le lien http://127.0.0.1 indiqué par Demarrer.cmd.')
  }else try{
