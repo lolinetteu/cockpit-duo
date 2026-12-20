@@ -13,7 +13,7 @@ body:has(main:not([hidden])){max-width:185vh}
 main#panel,html:fullscreen main#panel{display:block;padding:0;background:none;box-shadow:none;width:100%}
 html:fullscreen main#panel{width:min(100vw, calc(189vh - 64px))}
 </style>
-<header><b><i>✈</i> COCKPIT DUO</b><nav><select id="source" aria-label="Source"><option>SimConnect</option><option>Démo C172</option><option>Démo DR400</option></select><select id="profile" aria-label="Profil"><option>Profil auto</option><option>Cessna 172</option><option>Robin DR400</option></select><button onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()">Plein écran</button></nav></header>
+<header><b><i>✈</i> COCKPIT DUO</b><nav><select id="source" aria-label="Source"><option>SimConnect</option><option>Démo C172</option><option>Démo DR400</option><option>Démo DA40 NG</option></select><select id="profile" aria-label="Profil"><option>Profil auto</option><option>Cessna 172</option><option>Robin DR400</option><option>Diamond DA40 NG</option></select><button onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()">Plein écran</button></nav></header>
 <h1 id="model"></h1><p id="statusLine"></p><main id="panel"></main><footer><span id="info"></span><span>Simulation uniquement · MSFS 2024</span></footer>
 <script>
 const el=id=>document.getElementById(id),src=el('source'),sel=el('profile'),panel=el('panel')
@@ -57,7 +57,7 @@ function tachometer(rpm){
  label('TR/MIN',75,222,14,cyan)
  label(Math.round(rpm),75,198,26,rpm>2600?'#ff5252':white)
 }
-function draw(i,d){
+function draw(i,d,da=false){
  let [name,ias,pitch,bank,alt,hdg,vs,rpm,qnh]=d
  g=gauges[i];g.setTransform(2,0,0,2,300,300);g.clearRect(-150,-150,300,300)
  let rim=g.createLinearGradient(0,-145,0,145);rim.addColorStop(0,'#818991');rim.addColorStop(.4,'#32383d');rim.addColorStop(1,'#080a0c')
@@ -80,12 +80,12 @@ function draw(i,d){
  label('hPa',50,10,12)
  needle(alt*.036,61,7);needle(alt*.36)
  }else{
- let speed=i===0,vertical=i===5,max=speed?180:vertical?20:30
+ let speed=i===0,vertical=i===5,max=speed?(da?220:180):vertical?20:30
  let value=speed?ias:vertical?vs/100:rpm/100
  let angle=x=>vertical?-90+x*8:-150+300*x/max
- if(speed)for(const [lo,hi,color] of speedBands){
+ if(speed)for(const [lo,hi,color] of (da?diamondBands:speedBands)){
   g.beginPath()
-  g.arc(0,0,122,(angle(lo)-90)*rad,(angle(Math.min(hi,max))-90)*rad)
+  g.arc(0,0,da&&lo===58?113:122,(angle(lo)-90)*rad,(angle(Math.min(hi,max))-90)*rad)
   g.strokeStyle=color;g.lineWidth=10;g.stroke()
  }
  if(i===3)rpmBands(122,9)
@@ -109,7 +109,7 @@ function screen(i,title){
  label(title,300,17,17,cyan)
 }
 let track=[],previous=''
-function primary(d){
+function primary(d,da=false){
  const [,ias,pitch,bank,alt,hdg,vs,rpm,qnh,,,gs,fuel,,,,ball,com,nav,oil,psi,volts]=d
  const [navSt,nav2,nav2St,comSt,com2,com2St,tas,flow,egt,vac,hrs,amps,oat,utc,xpdr,active,dist,brg,dtk,xtk,prev,next,bug,mode]=d.slice(40)
  const pink='#ff54ed',dark='#090b11',grey='#bcc3cc',ok=Number.isFinite
@@ -161,9 +161,9 @@ function primary(d){
  for(const [left,v,step] of [[true,ias,10],[false,alt,100]]){
   const x=left?118:548,w=left?70:84,edge=left?188:548
   g.save();clip(x,101,w,264);box(x,101,w,264,'#08143288')
-  if(left)for(let [a,b,color] of [[40,85,white],[48,129,'#29bd4f'],[129,163,yellow],[163,350,'#ff453e']]){
+  if(left)for(let [a,b,color] of da?diamondBands:[[40,85,white],[48,129,'#29bd4f'],[129,163,yellow],[163,350,'#ff453e']]){
    const y=235+(v-b)*4.4
-   box(a===40?185:179,y,a===40?3:6,(b-a)*4.4,color)
+   box(a===(da?58:40)?185:179,y,a===(da?58:40)?3:6,(b-a)*4.4,color)
   }
   for(let i=Math.floor(v/step*5)-17;i<=Math.floor(v/step*5)+17;i++){
    if(left&&i<0)continue
@@ -210,6 +210,8 @@ function primary(d){
  field(326,315,72,29);label(deg(hdg),362,330,21);label('▼',362,349,17)
  field(228,344,77,22);label('HDG '+deg(bug),266,355,13,cyan)
  field(421,344,84,22);label('DTK '+(active?deg(dtk/rad):'—'),463,355,13,pink)
+ if(da)diamondEngine(d)
+ else{
  // Engine strip
  box(0,45,114,567,'#0c0d0f');line(113,44,113,612,1,'#505158')
  point(56,112,()=>{
@@ -234,6 +236,7 @@ function primary(d){
  line(10,461,102,461,1,grey);label('ELECTRICAL',56,480,13,grey)
  label('BUS',30,510,13);label(fmt(volts,1)+' V',78,510,14)
  label('BAT',30,540,13);label(fmt(amps)+' A',78,540,14)
+ }
  // Radios and active leg
  for(let [x,t,a,b,c,e,n] of [[0,'N',nav,navSt,nav2,nav2St,2],[598,'C',com,comSt,com2,com2St,3]]){
   field(x,0,202,47)
@@ -257,9 +260,136 @@ function primary(d){
   field(i*800/12,612,800/12,28);label(t,(i+.5)*800/12,626,12)
  })
 }
-function digital(d){
+const diamondLights=[
+ ['landing','LANDING',356,211,35],['taxi','TAXI',410,211,36],
+ ['nav','POSITION',464,211,34],['strobe','STROBE',518,211,67]
+]
+const diamondBands=[[58,108,white],[60,129,'#34c85e'],[129,172,yellow],[172,220,'#ff4242']]
+let diamondActive=false,diamondMap=false
+function diamondEngine(d){
+ const num=(v,n=0)=>Number.isFinite(v)?v.toFixed(n):'—'
+ box(0,48,113,562,'#090d10')
+ for(const [y,title,value,max] of [[109,'POWER LEVER %',d[65],100],[212,'PROP RPM',d[64],2500]]){
+  g.save();g.translate(56,y)
+  g.beginPath();g.arc(0,0,45,-Math.PI,0);g.strokeStyle='#638574';g.lineWidth=5;g.stroke()
+  for(let n=0;n<=10;n++)turn(-90+n*18,()=>line(0,-46,0,-41,1))
+  if(Number.isFinite(value))turn(-90+180*Math.max(0,Math.min(1,value/max)),()=>line(0,0,0,-40,3))
+  disk(4,white);label(title,0,13,12);label(num(value),0,34,22,green);g.restore()
+ }
+ const rows=[['FLOW GPH',d[47],12],['FUEL PSI',d[23],100],['CHT °C',d[66],150],['OIL °C',d[19],150],['OIL PSI',d[20],120],['FUEL GAL',d[12]/3.78541,(d[25]||148)/3.78541]]
+ rows.forEach(([t,v,max],i)=>{
+  let y=274+i*43
+  label(t,39,y,12);label(num(v,1),90,y,13)
+  line(9,y+16,104,y+16,5,'#4c5961')
+  if(Number.isFinite(v)){
+   const x=9+95*Math.min(1,Math.max(0,v/max))
+   line(9,y+16,x,y+16,5,green);label('▼',x,y+12,13)
+  }
+ })
+ label('AMPS',30,551,13);label(num(d[51],1),82,551,16)
+ label('VOLTS',30,584,13);label(num(d[21],1),82,584,16)
+}
+function diamondPanel(d){
+ digital(d,true)
+ for(let i=0;i<3;i++)draw(i,d,true)
+ g=face.getContext('2d');g.setTransform(2,0,0,2,0,0)
+ const silver='#c4c9ce',ink='#101216'
+ function shade(y,h,...colors){
+  const fill=g.createLinearGradient(0,y,0,y+h)
+  colors.forEach((v,i)=>fill.addColorStop(i/(colors.length-1),v));return fill
+ }
+ function plate(x,y,w,h,r,c,outline='#06080a'){
+  g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=c;g.fill();g.lineWidth=1.6;g.strokeStyle=outline;g.stroke()
+ }
+ function local(x,y,f){g.save();g.translate(x,y);f();g.restore()}
+ function screw(x,y){local(x,y,()=>{disk(6,'#090b0d');disk(4,'#495057');line(-2,2,2,-2,2,ink)})}
+ function knob(x,y,r=14){
+  local(x,y,()=>{
+   disk(r+4,'#090a0d');disk(r+2,'#464a50');disk(r,shade(-r,r*2,'#55585e','#14171b','#0b0d10'))
+   for(let a=0;a<360;a+=18)turn(a,()=>line(0,-r,0,-r+3,1,'#737477'))
+   disk(r*.72,'#22252a');line(0,-r*.9,0,-r*.55,2,silver)
+  })
+ }
+ function key(x,y,w,t){plate(x-w/2,y-9,w,18,4,shade(y-9,18,'#45494d','#191d21','#0e1013'));label(t,x,y,8,silver)}
+ box(0,0,1440,760,'#101418')
+ g.beginPath();g.moveTo(0,760);g.lineTo(0,460)
+ g.bezierCurveTo(10,40,385,6,908,6);g.lineTo(1440,6);g.lineTo(1440,760);g.closePath()
+ g.fillStyle=shade(6,740,'#505158','#18191d','#323438','#17191c','#282a2d');g.fill()
+ g.strokeStyle='#08090b';g.lineWidth=8;g.stroke()
+ g.beginPath();g.moveTo(10,465);g.bezierCurveTo(55,75,385,45,940,45);g.lineTo(1440,45)
+ g.strokeStyle='#0c0d10';g.lineWidth=25;g.stroke()
+ // Standby instruments and direct-reading compass
+ plate(659,61,608,211,12,shade(61,210,'#181a1d','#3a3b3e','#222428'))
+ for(let i=0;i<3;i++){
+  const x=761+i*201
+  g.drawImage(gauges[i].canvas,x-98,68,196,196)
+  for(let a of [-78,78])for(let b of [-80,80])screw(x+a,166+b)
+ }
+ local(1351,167,()=>{
+  disk(78,'#08090c');disk(73,'#36383e');disk(65,'#090b10')
+  g.save();g.beginPath();g.rect(-58,-26,116,53);g.clip()
+  for(let a=Math.floor(d[5]/5)*5-30;a<=d[5]+30;a+=5){
+   const heading=(a+360)%360,x=(d[5]-a)*2.1
+   line(x,-21,x,a%10?-14:-9,1.5,silver)
+   if(!(a%30))label(({0:'N',90:'E',180:'S',270:'W'})[heading]||heading/10,x,8,18)
+  }
+  g.restore();line(0,-29,0,29,2,gold);knob(0,48,9)
+ })
+ // Lighting console
+ line(216,165,545,165,1,silver);box(327,155,72,20,'#25272a');label('LIGHTS',363,165,13,silver)
+ for(let [x,t] of [[234,'INSTR'],[292,'FLOOD']]){knob(x,211,20);label(t,x,253,10,silver)}
+ diamondLights.forEach(([key,t,x,y,idx])=>{
+  const v=d[idx],pending=waiting.get(key)
+  if(pending){
+   if(!!v===pending.target)waiting.delete(key)
+   else if(performance.now()-pending.time>2200){waiting.delete(key);warn(t+' · état non confirmé par FS2024')}
+  }
+  plate(x-20,179,40,61,6,ink)
+  plate(x-15,184,30,51,4,shade(184,51,...(v?['#45484b','#86888c','#d1d1cb']:['#c4c3bd','#808286','#3a3b3e'])))
+  line(x-11,181,x+11,181,3,waiting.has(key)?gold:v?green:'#313236')
+  label(Number.isFinite(v)?t:t+" ?",x,253,10,silver)
+ })
+ function guard(x,y,t){
+  plate(x-31,y-49,62,99,5,'#752226');plate(x-17,y-38,34,63,3,ink)
+  plate(x-18,y-37,36,44,4,shade(y-37,44,'#cf5351','#841519','#501114'))
+  knob(x,y,8);label(t,x,y+37,8)
+ }
+ guard(604,210,'EMERGENCY')
+ // Left vent and engine controls
+ plate(44,359,126,37,4,'#111419','#484b50');label('DA 40 NG',107,378,20,silver)
+ local(106,483,()=>{disk(74,'#0e1013');disk(66,'#3b3c40');disk(59,'#111317');disk(50,'#06080b');disk(16,'#202326')})
+ line(25,590,178,590,1,silver);label('ENGINE',102,576,13)
+ label('ECU A/B',57,612,11);knob(57,637,10);guard(137,660,'MASTER')
+ label('FUEL PUMPS',59,688,10);knob(59,710,10)
+ // G1000 bezels, audio panel and softkeys
+ for(let side of [0,1]){
+  const x=249+side*656
+  plate(x-57,278,590,472,11,shade(278,470,'#323439','#1b1d21','#282b30'))
+  label('GARMIN',x+238,292,12,silver)
+  plate(x-5,301,486,391,4,'#08090b')
+  if(!side||diamondMap)g.drawImage(screens[side].canvas,x,306,476,381)
+  else{
+   box(x,306,476,381,shade(306,381,'#171a20','#272a2f','#101114'))
+   label('GARMIN',x+135,492,41);label('▲',x+196,459,18,'#43a4ed')
+   label('G1000 NXi',x+342,455,19,silver)
+   label('DIAMOND  DA40 NG',x+342,482,13,cyan)
+   label('Cliquer sur l’écran pour continuer',x+238,652,16,silver)
+  }
+  for(let i=0;i<12;i++)key(x+20+i*39.6,720,34,'▲')
+  for(let [cx,t] of [[x-29,'NAV'],[x+504,'COM']]){
+   knob(cx,317,12);key(cx,346,32,'↔');label(t,cx,369,10,silver);knob(cx,397,17)
+   label(cx<x?'HDG':'CRS/BARO',cx,440,9,silver);knob(cx,466,15)
+   knob(cx,710,17);label(cx<x?'ALT':'FMS',cx,676,10,silver)
+   for(let [j,v] of (cx<x?['AP','FD','NAV','APR','VS','FLC']:['RANGE','MENU','FPL','PROC','CLR','ENT']).entries())key(cx,512+j*26,39,v)
+  }
+ }
+ plate(784,279,62,470,6,'#191b20')
+ ;['COM 1','COM 2','COM 3','TEL','PA','SPKR','MKR','DME','NAV 1','NAV 2','ADF','AUX','MAN SQ','PLAY','PILOT'].forEach((t,i)=>key(815,309+i*24,47,t))
+ knob(815,687,15);local(815,728,()=>disk(10,'#ad3030'))
+}
+function digital(d,da=false){
  const [name,,,,,,,rpm,,lat,lon,gs,fuel,trueHeading]=d
- primary(d)
+ primary(d,da)
  screen(1,'MFD    /    MOTEUR ET TRAJECTOIRE')
  box(150,34,450,412,'#102b36')
  for(let i=0;i<450;i+=45){line(150+i,34,150+i,445,1,'#214450');line(150,34+i,600,34+i,1,'#214450')}
@@ -275,8 +405,10 @@ function digital(d){
  g.lineTo(0,0);g.strokeStyle='#ff69de';g.lineWidth=4;g.stroke();g.restore()
  turn(trueHeading,()=>{line(0,-21,0,20,5);line(-20,-3,20,-3,4);line(-8,17,8,17,4)})
  g.restore()
- tachometer(rpm)
- for(let [y,t,v] of [[258,'ESSENCE · L',fuel],[355,'SOL · KT',gs]]){
+ if(da){
+  label('PROP RPM',75,104,16,cyan);label(Number.isFinite(d[64])?Math.round(d[64]):'—',75,148,32,green)
+ }else tachometer(rpm)
+ for(let [y,t,v] of [[258,da?'JET A · L':'ESSENCE · L',fuel],[355,'SOL · KT',gs]]){
  label(t,75,y,16,cyan);label(Math.round(v),75,y+39,32,green);line(14,y+78,136,y+78,1,'#334455')}
  label('TRACE GPS   •   5 MIN   /   NORD VRAI',375,463,16,cyan)
 }
@@ -290,7 +422,7 @@ const switches=[
  ['battery','BAT',164,668,37],['alt','ALT',239,668,38],
  ['pump','POMPE',805,669,32],['radio','RADIO',963,572,39]
 ]
-const demo={beacon:1,nav:0,landing:0,taxi:0,battery:1,alt:1,pump:0,radio:1}
+const demo={strobe:1,beacon:1,nav:0,landing:0,taxi:0,battery:1,alt:1,pump:0,radio:1}
 const positions={},waiting=new Map()
 let current=null,notice='',expiry=0
 function warn(msg){notice=msg;expiry=performance.now()+3500}
@@ -308,12 +440,14 @@ function chronoText(){
 function hit(e){
  const r=face.getBoundingClientRect()
  const x=(e.clientX-r.left)*1440/r.width,y=(e.clientY-r.top)*760/r.height
+ if(diamondActive)return x>=905&&x<=1381&&y>=306&&y<=739?['map']:diamondLights.find(([, ,sx,sy])=>Math.abs(x-sx)<23&&Math.abs(y-sy)<32)
  if(Math.abs(x-120)<=34&&Math.abs(y-446)<=17)return ['chrono']
  return switches.find(([, ,sx,sy])=>Math.abs(x-sx)<25&&Math.abs(y-sy)<32)
 }
-face.onpointermove=e=>face.style.cursor=current&&hit(e)?'pointer':'default'
+face.onpointermove=e=>face.style.cursor=(current||diamondActive)&&hit(e)?'pointer':'default'
 face.onclick=async e=>{
  const item=hit(e)
+ if(diamondActive&&item?.[0]==="map"){diamondMap=!diamondMap;return}
  if(!current||!item)return
  const [key,name,,,idx]=item
  if(key==='chrono')return setChrono()
@@ -602,19 +736,24 @@ function robinPanel(d){
 }
 function identify(name){
  let s=name.toUpperCase().replace(/[^A-Z0-9]/g,'')
+ if(/DA40NG|DA40NEWGENERATION/.test(s))return 3
  return /DR400|ROB(IN)?100CADET/.test(s)?2:/C(ESSNA)?172|SKYHAWK/.test(s)?1:0
 }
 function show(d,detail){
  let p=sel.selectedIndex||identify(d?.[0]||''),active=!!(p&&d)
- current=active&&p===2?d:null
+ current=active&&(p===2||p===3)?d:null
  if(!current)waiting.clear()
  panel.className=active?'':'off'
- el('model').textContent=!d?'En attente de FS2024':!p?'Avion inconnu · choisis un profil':p===1?'Cessna 172 · G1000':'Robin DR400'
+ el('model').textContent=!d?'En attente de FS2024':!p?'Avion inconnu · choisis un profil':p===1?'Cessna 172 · G1000':p===3?'Diamond DA40 NG · G1000 NXi':'Robin DR400'
  el('statusLine').textContent=(document.fullscreenElement?el('model').textContent+'  ·  ':'')+(src.selectedIndex?'DÉMO':'SIMCONNECT')+'  /  '+(d?(d[0]||'Titre vide · choisis un profil'):detail||'Lance Demarrer.cmd sur le PC du simulateur et charge un vol.')
  if(current&&performance.now()<expiry)el('statusLine').textContent+=' · '+notice
  el('info').textContent=active?'QNH '+Math.round(d[8])+' hPa   ·   '+(sel.selectedIndex?'Profil manuel':'Détection automatique'):'Données indisponibles'
+ if(p!==3||!active)diamondMap=false
+ diamondActive=active&&p===3
+ face.setAttribute('aria-label',diamondActive?'Diamond DA40 NG, cliquer sur l’écran droit pour la trace GPS':'Planche de bord Robin DR400')
  glass.hidden=!(active&&p===1)
  panel.hidden=!glass.hidden
+ if(diamondActive)return diamondPanel(d)
  if(!glass.hidden)return digital(d)
  track=[]
  if(active)robinPanel(d);else face.width=2880
@@ -624,11 +763,22 @@ let generation=0
 src.onchange=()=>{generation++;waiting.clear();expiry=0;sel.selectedIndex=0;show(null)}
 async function loop(){
  let s=src.selectedIndex,k=generation,t=performance.now()/1000
- if(s)show([s===1?'Cessna 172 Skyhawk G1000':'Robin DR400-100 Cadet',100+8*Math.sin(t/5),-3*Math.cos(t/6),s===1?-2:-20*Math.sin(t/5),2500+80*Math.sin(t/6),s===1?104+5*Math.sin(t/10):180-25*Math.cos(t/5),800*Math.cos(t/6),2350+80*Math.sin(t/5),1013,48.7+(s===1?-.000115*t:.009*Math.sin(t/20)),2.1+(s===1 ? .000694*t:.014*Math.cos(t/20)),102,s===1?112:82,s===1?104+5*Math.sin(t/10):-t*180/Math.PI/20,35*Math.sin(t/6),3*Math.sin(t/5),0.35*Math.sin(t/4),118.125,112.3,88,68,14.1,50*(Math.floor(t/5)%3),4.3,Math.floor(t/5)%3,110,
+ if(s){let sample=[s===1?'Cessna 172 Skyhawk G1000':'Robin DR400-100 Cadet',100+8*Math.sin(t/5),-3*Math.cos(t/6),s===1?-2:-20*Math.sin(t/5),2500+80*Math.sin(t/6),s===1?104+5*Math.sin(t/10):180-25*Math.cos(t/5),800*Math.cos(t/6),2350+80*Math.sin(t/5),1013,48.7+(s===1?-.000115*t:.009*Math.sin(t/20)),2.1+(s===1 ? .000694*t:.014*Math.cos(t/20)),102,s===1?112:82,s===1?104+5*Math.sin(t/10):-t*180/Math.PI/20,35*Math.sin(t/6),3*Math.sin(t/5),0.35*Math.sin(t/4),118.125,112.3,88,68,14.1,50*(Math.floor(t/5)%3),4.3,Math.floor(t/5)%3,110,
   (184-25*Math.cos(t/5))*rad, demo.pump,demo.alt&&demo.battery,t%12<4?1:0,demo.landing&&demo.battery,
   (Math.floor(t/5)%3)/2,demo.pump,demo.beacon,demo.nav,demo.landing,demo.taxi,demo.battery,demo.alt,demo.radio,
   110.50,113.90,110.50,124.850,124.850,124.850,105,8.2,1370,4.8,1,2,12,
-  40588+t,0x7000,1,8.1*1852,102*rad,111*rad,0.42*1852,'RW27','FPL000',360,4])
+  40588+t,0x7000,1,8.1*1852,102*rad,111*rad,0.42*1852,'RW27','FPL000',360,4]
+  if(s===3){
+   sample[0]='Diamond DA-40 NG'
+   sample[1]=124+4*Math.sin(t/5);sample[3]=5*Math.sin(t/6)
+   sample[5]=223+5*Math.sin(t/6);sample[13]=sample[5]
+   sample[9]=48.7-.00041*t;sample[10]=2.1-.00058*t
+   sample[11]=129;sample[12]=94;sample[21]=28.3;sample[25]=147
+   sample[46]=128;sample[47]=6.4;sample[57]=218*rad;sample[58]=225*rad
+   sample.push(2100+40*Math.sin(t/5),72,87,demo.strobe)
+  }
+  show(sample)
+ }
  else if(location.protocol==='file:'){
   show(null,'Ouvre le lien http://127.0.0.1 indiqué par Demarrer.cmd.')
  }else try{
